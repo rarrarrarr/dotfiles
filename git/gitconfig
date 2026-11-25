@@ -6,6 +6,9 @@
 # delta: https://github.com/dandavison/delta
 [core]
     pager = delta
+    # Override the `autocrlf = true` the Git for Windows installer puts in
+    # C:/Program Files/Git/etc/gitconfig; line endings come from git/gitattributes.
+    autocrlf = false
 
 [interactive]
     diffFilter = delta --color-only

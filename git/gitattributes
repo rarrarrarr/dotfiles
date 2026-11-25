@@ -1,0 +1,13 @@
+# Global git attributes, set as core.attributesFile in ~/.gitconfig by install.ps1.
+# A repo's own .gitattributes overrides these.
+
+# Global default: LF everywhere. text=auto means files already committed
+# with CRLF, and UTF-16 files (seen as binary), are left untouched.
+* text=auto eol=lf
+
+# Windows files that want CRLF in the working tree.
+*.sln text=auto eol=crlf
+*.reg text=auto eol=crlf
+*.bat text=auto eol=crlf
+*.cmd text=auto eol=crlf
+*.ps1 text=auto eol=crlf

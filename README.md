@@ -8,7 +8,8 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | --- | --- |
 | [`install.ps1`](install.ps1) | Sets up a machine from this repo. Safe to re-run. |
 | [`pwsh/profile.ps1`](pwsh/profile.ps1) | PowerShell 7 profile. Tab completion for dotnet, az, git, winget, gh, glab, azd and uv, loaded in the background so the prompt appears right away. |
-| [`git/gitconfig`](git/gitconfig) | Shared git settings (delta as the pager). `~/.gitconfig` includes it and keeps the machine-specific parts, like `user.email`. |
+| [`git/gitconfig`](git/gitconfig) | Shared git settings (delta as the pager, `core.autocrlf = false`). `~/.gitconfig` includes it and keeps the machine-specific parts, like `user.email`. |
+| [`git/gitattributes`](git/gitattributes) | Global git attributes: LF line endings by default, CRLF for `.sln`, `.reg`, `.bat`, `.cmd` and `.ps1`. `~/.gitconfig` points `core.attributesFile` at it. |
 | [`readline/inputrc`](readline/inputrc) | Shared readline settings for Git Bash. `~/.inputrc` includes it with `$include` and keeps anything machine-specific. |
 | [`pwsh/modules.txt`](pwsh/modules.txt) | PowerShell Gallery modules to install (one per line). |
 | [`uv/tools.txt`](uv/tools.txt) | Python CLI tools to install with `uv tool install` (one per line). uv itself comes from the winget list. |
@@ -22,7 +23,7 @@ In Windows PowerShell (the one that ships with Windows):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | iex"
 ```
 
-This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, installs the modules in `pwsh/modules.txt`, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.inputrc` include `readline/inputrc`, and points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`. An existing profile is backed up first.
+This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, installs the modules in `pwsh/modules.txt`, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, and points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`. An existing profile is backed up first.
 
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
 

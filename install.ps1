@@ -13,7 +13,7 @@
       4. Install any package from the repo's winget\*.json lists that isn't installed yet
       5. Install the PowerShell 7 modules listed in pwsh\modules.txt
       6. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
-      7. Make ~/.gitconfig include the repo's git\gitconfig
+      7. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
       8. Make ~/.inputrc include the repo's readline\inputrc
       9. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
 
@@ -191,6 +191,18 @@ else {
     git config --global --add include.path $repoGitConfig
     if ($LASTEXITCODE -ne 0) { throw 'Adding include.path to ~/.gitconfig failed.' }
     Write-Host '  Added include.path to ~/.gitconfig'
+}
+
+# core.attributesFile is a path to this clone, which differs per machine, so it
+# goes in ~/.gitconfig rather than the shared git\gitconfig.
+$repoGitAttributes = (Join-Path $DotfilesPath 'git\gitattributes') -replace '\\', '/'
+if ((git config --global core.attributesFile) -eq $repoGitAttributes) {
+    Write-Host '  ~/.gitconfig already uses it as core.attributesFile'
+}
+else {
+    git config --global core.attributesFile $repoGitAttributes
+    if ($LASTEXITCODE -ne 0) { throw 'Setting core.attributesFile in ~/.gitconfig failed.' }
+    Write-Host "  Set core.attributesFile to $repoGitAttributes"
 }
 if (-not (git config --global user.email)) {
     Write-Warning "user.email isn't set. Run: git config --global user.email <your GitHub noreply address>"
