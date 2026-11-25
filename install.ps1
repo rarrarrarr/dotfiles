@@ -16,6 +16,9 @@
       7. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
       8. Make ~/.inputrc include the repo's readline\inputrc
       9. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     10. Make new Windows Terminal tabs start in the folder that holds the repo
+     11. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
+     12. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -287,6 +290,88 @@ else {
     Set-Content -Path $pwshProfile -Value $profileContent -Encoding UTF8
     Write-Host "  $pwshProfile now loads the repo profile from the first of:"
     $candidates | ForEach-Object { Write-Host "    $_" }
+}
+
+# ---------------------------------------------------------------------------
+# New Windows Terminal tabs (PowerShell, Git Bash, ...) start in the folder that
+# holds this clone, e.g. X:\projects\github\rarrarrarr. This sets the default for
+# all profiles; a profile with its own startingDirectory keeps it. "Open in
+# Terminal" from Explorer and VS Code's terminal pass their own folder and aren't
+# affected. Edited from pwsh 7, whose JSON cmdlets read comments and write tidier
+# output than 5.1's.
+$startDir = Split-Path $DotfilesPath
+Write-Step "Making new Windows Terminal tabs start in $startDir"
+$wtSettingsFiles = @(
+    Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*\LocalState\settings.json" -ErrorAction SilentlyContinue
+    Get-Item "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json" -ErrorAction SilentlyContinue   # unpackaged installs
+)
+if (-not $wtSettingsFiles) {
+    Write-Warning "Windows Terminal hasn't created its settings.json yet. Open Windows Terminal once, then re-run."
+}
+foreach ($file in $wtSettingsFiles) {
+    pwsh -NoProfile -Command {
+        param($path, $dir)
+        $settings = Get-Content $path -Raw | ConvertFrom-Json
+        if (-not $settings.profiles.defaults) {
+            $settings.profiles | Add-Member -Force defaults ([pscustomobject]@{})
+        }
+        if ($settings.profiles.defaults.startingDirectory -eq $dir) {
+            "  $path already starts in it"
+        }
+        else {
+            $backup = "$path.bak-$(Get-Date -Format yyyyMMddHHmmss)"
+            Copy-Item $path $backup
+            $settings.profiles.defaults | Add-Member -Force startingDirectory $dir
+            Set-Content $path ($settings | ConvertTo-Json -Depth 100) -Encoding utf8NoBOM
+            "  Set profiles.defaults.startingDirectory in $path (backup: $backup)"
+        }
+        foreach ($p in $settings.profiles.list) {
+            if ($p.startingDirectory -and $p.startingDirectory -ne $dir) {
+                "  Note: profile '$($p.name)' has its own startingDirectory ($($p.startingDirectory)), so it won't use this"
+            }
+        }
+    } -args $file.FullName, $startDir
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Updating $($file.FullName) failed." }
+}
+
+# ---------------------------------------------------------------------------
+# Every registry\*.reg is imported (registry\undo\ is not). {{DotfilesParent}} in a
+# file is replaced with the folder that holds this clone, since that differs per
+# machine. Importing values that are already set changes nothing.
+$regDir = Join-Path $DotfilesPath 'registry'
+Write-Step "Importing registry settings from $regDir"
+$regFiles = Get-ChildItem $regDir -Filter *.reg -File -ErrorAction SilentlyContinue
+if (-not $regFiles) { Write-Warning "No .reg files found in $regDir" }
+# In a .reg string value a backslash is written \\ and a quote \".
+$escapedParent = $startDir.Replace('\', '\\').Replace('"', '\"')
+foreach ($file in $regFiles) {
+    $content = (Get-Content $file.FullName -Raw).Replace('{{DotfilesParent}}', $escapedParent)
+    $expanded = Join-Path ([IO.Path]::GetTempPath()) "dotfiles-$PID-$($file.Name)"
+    [IO.File]::WriteAllText($expanded, $content, [Text.Encoding]::Unicode)   # UTF-16, the native .reg encoding
+    # reg.exe reports success on stderr, which 5.1 turns into an error under 'Stop'.
+    & { $ErrorActionPreference = 'Continue'; reg import $expanded 2>&1 | Out-Null }
+    $exit = $LASTEXITCODE
+    Remove-Item $expanded
+    if ($exit -ne 0) { Write-Warning "reg import of $($file.Name) failed (exit code $exit)" }
+    else { Write-Host "  Imported $($file.Name)" }
+}
+
+# ---------------------------------------------------------------------------
+# Pin the same folder to Explorer's Quick access/Home, so it's one click away even
+# where the registry override above doesn't reach (new tabs, or if Windows breaks it).
+Write-Step "Pinning $startDir to Explorer's Quick access"
+$shell = New-Object -ComObject Shell.Application
+$quickAccess = $shell.Namespace('shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}')
+$pinned = $quickAccess.Items() | Where-Object { $_.Path -eq $startDir -and $_.ExtendedProperty('System.Home.IsPinned') }
+if ($pinned) {
+    Write-Host '  Already pinned'
+}
+elseif (-not (Test-Path $startDir)) {
+    Write-Warning "$startDir doesn't exist, so it wasn't pinned."
+}
+else {
+    $shell.Namespace($startDir).Self.InvokeVerb('pintohome')
+    Write-Host '  Pinned'
 }
 
 # ---------------------------------------------------------------------------

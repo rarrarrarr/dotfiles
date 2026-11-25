@@ -1,0 +1,14 @@
+Windows Registry Editor Version 5.00
+
+; Make File Explorer (Win+E and the taskbar icon) open to the folder that holds
+; the dotfiles repo, e.g. X:\projects\github\rarrarrarr, instead of Home.
+; Windows only offers Home, This PC or Downloads, so this overrides, for this
+; user only, the command behind the File Explorer shell folder. New tabs
+; (Ctrl+T) still open to Home. Undo with undo\explorer-start-folder.reg.
+;
+; install.ps1 replaces {{DotfilesParent}} with that folder before importing;
+; importing this file by hand would point Explorer at a folder that doesn't exist.
+
+[HKEY_CURRENT_USER\Software\Classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command]
+@="explorer.exe \"{{DotfilesParent}}\""
+"DelegateExecute"=""
