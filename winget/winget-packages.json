@@ -1,6 +1,6 @@
 {
 	"$schema" : "https://aka.ms/winget-packages.schema.2.0.json",
-	"CreationDate" : "2026-11-16T22:54:15.245-00:00",
+	"CreationDate" : "2026-11-26T15:53:34.597-00:00",
 	"Sources" : 
 	[
 		{
@@ -14,6 +14,12 @@
 				},
 				{
 					"PackageIdentifier" : "CPUID.HWMonitor"
+				},
+				{
+					"PackageIdentifier" : "CrystalDewWorld.CrystalDiskInfo"
+				},
+				{
+					"PackageIdentifier" : "CrystalDewWorld.CrystalDiskMark"
 				},
 				{
 					"PackageIdentifier" : "Docker.DockerDesktop"
@@ -125,6 +131,9 @@
 				},
 				{
 					"PackageIdentifier" : "PrimateLabs.Geekbench.6"
+				},
+				{
+					"PackageIdentifier" : "Graphviz.Graphviz"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.Edge"
@@ -278,6 +287,9 @@
 				},
 				{
 					"PackageIdentifier" : "Microsoft.Teams"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.DSC"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.AppInstaller"
