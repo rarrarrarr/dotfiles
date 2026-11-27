@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "medium"
+    }
+  },
+  "env": {
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"
+  },
+  "agentPushNotifEnabled": true,
+  "cleanupPeriodDays": 1024,
+  "attribution": {
+    "commit": "",
+    "sessionUrl": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/AppData/Local/Programs/Python/Python314/python.exe\" -I \"$HOME/.claude/hooks/guard_shell.py\""
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(az account show *)",
+      "Bash(az provider show *)",
+      "Bash(az group show *)",
+      "Bash(az group list *)",
+      "Bash(az resource show *)",
+      "Bash(az resource list *)",
+      "Bash(az deployment group show *)",
+      "Bash(az deployment group list *)",
+      "Bash(az deployment group what-if *)",
+      "Bash(az deployment operation group list *)",
+      "Bash(az stack group show *)",
+      "Bash(az stack group list *)",
+      "Bash(az functionapp show *)",
+      "Bash(az functionapp list *)",
+      "Bash(az functionapp identity show *)",
+      "Bash(az functionapp scale config show *)",
+      "Bash(az identity show *)",
+      "Bash(az identity list *)",
+      "Bash(az role assignment list *)",
+      "Bash(az keyvault show *)",
+      "Bash(az keyvault list *)",
+      "Bash(az keyvault secret list *)",
+      "Bash(az keyvault secret list-versions *)",
+      "Bash(az storage account show *)",
+      "Bash(az storage account list *)",
+      "Bash(az monitor log-analytics workspace show *)",
+      "Bash(az bicep build *)",
+      "Bash(az bicep lint *)",
+      "Bash(az bicep version)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(az * create *)",
+      "Bash(az * update *)",
+      "Bash(az * delete *)",
+      "Bash(az * set *)",
+      "Bash(az * add *)",
+      "Bash(az * remove *)",
+      "Bash(az * assign *)",
+      "Bash(az * purge *)",
+      "Bash(az * recover *)",
+      "Bash(az * restore *)",
+      "Bash(az * restart *)",
+      "Bash(az * start *)",
+      "Bash(az * stop *)",
+      "Bash(az * upload*)",
+      "Bash(az * deploy*)",
+      "Bash(az * publish*)",
+      "Bash(az * import *)",
+      "Bash(az * invoke *)",
+      "Bash(az * run-command *)",
+      "Bash(az * regenerate*)",
+      "Bash(az * renew *)",
+      "Bash(az * reset *)",
+      "Bash(az * sync *)",
+      "Bash(az * swap *)",
+      "Bash(az * register*)",
+      "Bash(az * unregister*)",
+      "Bash(az rest *)",
+      "Bash(az login*)",
+      "Bash(az logout*)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env.*)",
+      "Read(**/local.settings.json)",
+      "Edit(**/local.settings.json)",
+      "Read(~/.azure/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/AppData/Roaming/GitHub CLI/**)",
+      "Bash(az * appsettings list*)",
+      "Bash(az * keys list*)",
+      "Bash(az * list-key*)",
+      "Bash(az * show-connection-string*)",
+      "Bash(az * list-publishing-credentials*)",
+      "Bash(az * list-publishing-profiles*)",
+      "Bash(az keyvault secret show*)",
+      "Bash(az keyvault secret download*)"
+    ]
+  }
+}

@@ -11,6 +11,8 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`git/gitconfig`](git/gitconfig) | Shared git settings (delta as the pager, `core.autocrlf = false`). `~/.gitconfig` includes it and keeps the machine-specific parts, like `user.email`. |
 | [`git/gitattributes`](git/gitattributes) | Global git attributes: LF line endings by default, CRLF for `.sln`, `.reg`, `.bat`, `.cmd` and `.ps1`. `~/.gitconfig` points `core.attributesFile` at it. |
 | [`readline/inputrc`](readline/inputrc) | Shared readline settings for Git Bash. `~/.inputrc` includes it with `$include` and keeps anything machine-specific. |
+| [`claude/settings.json`](claude/settings.json) | Claude Code user settings: no co-author line in commits, permission rules (read-only git/gh/az allowed; commits, pushes and az changes ask; secret-printing az commands and credential files denied) and the shell hook below. `~\.claude\settings.json` is a symlink to it. |
+| [`claude/hooks/`](claude/hooks/) | `guard_shell.py`, a PreToolUse hook that searches the whole text of each Bash/PowerShell command for the same patterns, so wrappers like `pwsh -c` or `a && b` are caught too. `~\.claude\hooks` is a junction to this folder. Test it with `python -I claude\hooks\guard_shell_test.py`; add a line to `guard_shell_cases.txt` for every pattern change. |
 | [`registry/`](registry/) | `.reg` files that `install.ps1` imports. `{{DotfilesParent}}` in a file becomes the folder that holds this repo. Each has an undo file in `registry/undo/`, which is never imported automatically. |
 | [`path/user.txt`](path/user.txt), [`path/machine.txt`](path/machine.txt) | Folders to add to the user and machine PATH (one per line), for packages that don't add themselves. Entries are only ever added, never removed. The machine list needs `install.ps1` run as administrator. |
 | [`pwsh/modules.txt`](pwsh/modules.txt) | PowerShell Gallery modules to install (one per line). |
@@ -26,7 +28,7 @@ In Windows PowerShell (the one that ships with Windows):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | iex"
 ```
 
-This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
+This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
 
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
 
@@ -62,6 +64,12 @@ $include X:/projects/github/rarrarrarr/dotfiles/readline/inputrc
 ```
 
 Anything after that line is machine-specific and overrides the shared settings. Changes apply to new Git Bash windows, or press `Ctrl+X Ctrl+R` to reload in the current one.
+
+## Claude Code settings
+
+Claude Code's `settings.json` can't include another file, so `install.ps1` makes `~\.claude\settings.json` a symlink to `claude/settings.json`. Symlinks need Developer Mode (Settings > System > For developers) or an elevated run; without either, the file is copied instead and you'll need to re-run after editing it. Settings you change in Claude Code (`/config`, `/model`) land in the repo file, so commit them or revert them. If Claude Code ever replaces the link with a plain file when it saves, the next `install.ps1` run moves that file to a `.bak-` copy, warns, and relinks.
+
+`~\.claude\hooks` is a junction to `claude/hooks/`, so the hook command can say `"$HOME/.claude/hooks/guard_shell.py"` on every PC. It runs with the per-user Python 3.14 from the winget list, by full path (`$HOME/AppData/Local/Programs/Python/Python314/python.exe`), as `python -I`, so nothing in the working folder can stand in for Python or its standard library. When Python moves to a new version, update that path and the winget list together. The permission rules overlap the hook on purpose: they still apply if Python or the hook is broken, since the hook lets every call through when it fails.
 
 ## Where File Explorer opens
 

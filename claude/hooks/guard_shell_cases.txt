@@ -1,0 +1,39 @@
+deny	az keyvault secret show --vault-name v --name n
+deny	cmd /c "az keyvault secret show --help"
+deny	pwsh -c 'az functionapp config appsettings list -g x -n y'
+deny	az storage account keys list -n x
+deny	az cosmosdb keys list --name x
+deny	az storage account show-connection-string -n x
+deny	az webapp deployment list-publishing-profiles -n x
+deny	cat .env
+deny	cat web/.env.local
+deny	Get-Content "api\local.settings.json"
+deny	type C:\Users\steph\.azure\msal_token_cache.json
+deny	cat ~/.ssh/id_ed25519
+deny	cat "$APPDATA/GitHub CLI/hosts.yml"
+deny	ls && cat .env.development.local
+ask	git commit -m "x"
+ask	git push origin main
+ask	git -C "x:/some path" push
+ask	git -C x:/repo commit -am msg
+ask	az group create -n x -l y
+ask	az functionapp restart -g x -n y
+ask	az deployment group create -g x -f main.bicep
+ask	az webapp deploy --src-path x
+ask	az rest --method get --url x
+ask	az login
+ask	az keyvault secret set --vault-name v -n n --value x
+none	git status
+none	git log --oneline -5
+none	git -C x:/repo diff
+none	az group list -o table
+az group show -n x
+none	az monitor activity-log list --start-time 2026-11-01
+none	az keyvault secret list --vault-name v
+none	node -e "console.log(process.env.HOME)"
+none	echo $env:USERPROFILE
+none	ls -a
+none	cat .envrc
+none	npm run build
+none	cat README.md
+none	grep -r environment src

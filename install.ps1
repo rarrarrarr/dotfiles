@@ -18,9 +18,10 @@
       9. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
      10. Make ~/.inputrc include the repo's readline\inputrc
      11. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     12. Make new Windows Terminal tabs start in the folder that holds the repo
-     13. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
-     14. Pin that folder to File Explorer's Quick access
+     12. Link ~\.claude\settings.json and ~\.claude\hooks to the repo's claude\ folder
+     13. Make new Windows Terminal tabs start in the folder that holds the repo
+     14. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
+     15. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -395,6 +396,81 @@ else {
 }
 
 # ---------------------------------------------------------------------------
+# Claude Code's settings.json has no include mechanism (it merges user, project and
+# managed files, but a file can't pull in another), so ~\.claude\settings.json is
+# a symlink to the repo's file. Symlinks need Developer Mode or an elevated run;
+# without either, the file is copied instead and the two drift until a re-run.
+#
+# ~\.claude\hooks is a junction (no admin needed) to the repo's claude\hooks, so
+# the hook command in settings.json can always say $HOME/.claude/hooks/... wherever
+# this clone is. That command runs in Git Bash, or PowerShell if Git Bash is
+# missing; both expand "$HOME". It uses the per-user Python 3.14 from the winget
+# list by full path, so a python.exe in the working folder can't run instead.
+#
+# If Claude Code ever saves settings by replacing the file (/config, /model), the
+# link becomes a plain file again; the next run backs that file up, warns, and
+# relinks, so compare the backup with claude\settings.json to keep any change.
+$claudeDir     = Join-Path $HOME '.claude'
+$repoClaude    = Join-Path $DotfilesPath 'claude'
+$homeHooks     = Join-Path $claudeDir 'hooks'
+$repoHooks     = Join-Path $repoClaude 'hooks'
+$homeSettings  = Join-Path $claudeDir 'settings.json'
+$repoSettings  = Join-Path $repoClaude 'settings.json'
+$stamp         = Get-Date -Format yyyyMMddHHmmss
+Write-Step "Linking ~\.claude\settings.json and ~\.claude\hooks to $repoClaude"
+New-Item -ItemType Directory -Force -Path $claudeDir | Out-Null
+
+$item = Get-Item $homeHooks -Force -ErrorAction SilentlyContinue
+if ($item -and $item.LinkType -eq 'Junction' -and @($item.Target) -contains $repoHooks) {
+    Write-Host "  $homeHooks already points at the repo"
+}
+else {
+    if ($item) {
+        Rename-Item $homeHooks "hooks.bak-$stamp"
+        Write-Host "  Moved the existing $homeHooks to hooks.bak-$stamp"
+    }
+    New-Item -ItemType Junction -Path $homeHooks -Target $repoHooks | Out-Null
+    Write-Host "  $homeHooks now points at $repoHooks"
+}
+
+$item = Get-Item $homeSettings -Force -ErrorAction SilentlyContinue
+if ($item -and $item.LinkType -eq 'SymbolicLink' -and @($item.Target) -contains $repoSettings) {
+    Write-Host "  $homeSettings already points at the repo"
+}
+else {
+    if ($item) {
+        $same = -not $item.LinkType -and (Get-Content $homeSettings -Raw) -eq (Get-Content $repoSettings -Raw)
+        if ($same) { Remove-Item $homeSettings }
+        else {
+            $backup = "$homeSettings.bak-$stamp"
+            Move-Item $homeSettings $backup
+            Write-Warning "$homeSettings differed from the repo's, so it was moved to $backup. Copy any change you want to keep into $repoSettings."
+        }
+    }
+    # Windows PowerShell 5.1 can't make a symlink without admin even in Developer Mode; pwsh 7 can.
+    # Its error output goes to stderr, which 5.1 turns into an error under 'Stop'.
+    & {
+        $ErrorActionPreference = 'Continue'
+        pwsh -NoProfile -Command {
+            param($link, $target)
+            New-Item -ItemType SymbolicLink -Path $link -Target $target -ErrorAction Stop | Out-Null
+        } -args $homeSettings, $repoSettings 2>&1 | Out-Null
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "  $homeSettings now points at $repoSettings"
+    }
+    else {
+        Copy-Item $repoSettings $homeSettings
+        Write-Warning "Couldn't make a symlink, so $repoSettings was copied to $homeSettings. Turn on Developer Mode (Settings > System > For developers) or run elevated, then re-run to link it."
+    }
+}
+
+$hookPython = Join-Path $HOME 'AppData\Local\Programs\Python\Python314\python.exe'
+if (-not (Test-Path $hookPython)) {
+    Write-Warning "The Claude Code hook needs $hookPython (Python.Python.3.14 in the winget list). Until it's there, the hook can't run and only the permission rules in settings.json apply."
+}
+
+# ---------------------------------------------------------------------------
 # New Windows Terminal tabs (PowerShell, Git Bash, ...) start in the folder that
 # holds this clone, e.g. X:\projects\github\rarrarrarr. This sets the default for
 # all profiles; a profile with its own startingDirectory keeps it. "Open in
@@ -478,9 +554,3 @@ else {
 
 # ---------------------------------------------------------------------------
 Write-Step 'Done'
-Write-Host @"
-Next:
-  - Open a new Windows Terminal tab running PowerShell 7 (pwsh). If Windows Terminal
-    still defaults to Windows PowerShell, change Settings > Startup > Default profile.
-  - Completions load in the background a second or so after the prompt appears.
-"@
