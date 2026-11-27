@@ -1,0 +1,4 @@
+# Folders install.ps1 adds to the machine PATH, one per line. Changing the
+# machine PATH needs an elevated (Run as administrator) install.ps1; otherwise
+# the missing folders are listed in a warning and left out. Prefer user.txt.
+# %VARIABLES% are kept unexpanded in PATH.

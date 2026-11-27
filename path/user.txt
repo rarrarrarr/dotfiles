@@ -1,0 +1,6 @@
+# Folders install.ps1 adds to the user PATH (no admin needed), one per line.
+# %VARIABLES% are kept unexpanded in PATH. A folder that doesn't exist yet is
+# skipped with a warning; re-run install.ps1 once it does.
+
+# winget's mpv (shinchiro.mpv) doesn't add itself to PATH.
+C:\Program Files\MPV Player

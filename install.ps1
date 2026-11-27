@@ -11,15 +11,16 @@
       2. Install git and PowerShell 7 (needed before anything else)
       3. Clone the dotfiles repo (or pull if already cloned)
       4. Install any package from the repo's winget\*.json lists that isn't installed yet
-      5. Install the PowerShell 7 modules listed in pwsh\modules.txt
-      6. Point uv at the repo's uv\uv.toml, and put uv's cache on the repo's drive so uv can hardlink
-      7. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
-      8. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
-      9. Make ~/.inputrc include the repo's readline\inputrc
-     10. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     11. Make new Windows Terminal tabs start in the folder that holds the repo
-     12. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
-     13. Pin that folder to File Explorer's Quick access
+      5. Add the folders listed in path\user.txt and path\machine.txt to the user and machine PATH
+      6. Install the PowerShell 7 modules listed in pwsh\modules.txt
+      7. Point uv at the repo's uv\uv.toml, and put uv's cache on the repo's drive so uv can hardlink
+      8. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
+      9. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
+     10. Make ~/.inputrc include the repo's readline\inputrc
+     11. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     12. Make new Windows Terminal tabs start in the folder that holds the repo
+     13. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
+     14. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -124,6 +125,75 @@ foreach ($file in $packageFiles) {
     }
 }
 if ($attempted -eq 0) { Write-Host '  Everything in the package lists is already installed' }
+Update-SessionPath
+
+# ---------------------------------------------------------------------------
+# Some packages don't put themselves on PATH, so path\user.txt and path\machine.txt
+# list folders to add. PATH is read and written in the registry directly, rather
+# than with [Environment]::Get/SetEnvironmentVariable, so %VARIABLES% in it stay
+# unexpanded and the value stays REG_EXPAND_SZ. Entries are only ever appended.
+function Send-EnvironmentChange {
+    # Tells Explorer (and so newly started programs) that the environment changed.
+    if (-not ('Dotfiles.NativeMethods' -as [type])) {
+        Add-Type -Namespace Dotfiles -Name NativeMethods -MemberDefinition @'
+[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+'@
+    }
+    $result = [UIntPtr]::Zero
+    # HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG
+    [void][Dotfiles.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+}
+
+function Add-PathEntries($Scope, $ListFile) {
+    if (-not (Test-Path $ListFile)) { Write-Warning "No PATH list at $ListFile"; return }
+    # One folder per line; blank lines and # comments are ignored.
+    $entries = @(Get-Content $ListFile |
+        ForEach-Object { ($_ -replace '#.*$', '').Trim() } |
+        Where-Object { $_ })
+    if (-not $entries) { Write-Host "  Nothing listed in $ListFile"; return }
+
+    if ($Scope -eq 'Machine') { $hive = [Microsoft.Win32.Registry]::LocalMachine; $subKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' }
+    else                      { $hive = [Microsoft.Win32.Registry]::CurrentUser;  $subKey = 'Environment' }
+
+    $key = $hive.OpenSubKey($subKey)
+    $current = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+    $key.Close()
+
+    # Compare expanded, without a trailing \, ignoring case (hashtable keys are case-insensitive).
+    $normalize = { param($p) [Environment]::ExpandEnvironmentVariables($p).TrimEnd('\') }
+    $have = @{}
+    foreach ($p in ($current -split ';')) { if ($p) { $have[(& $normalize $p)] = $true } }
+
+    $missing = @()
+    foreach ($entry in $entries) {
+        $n = & $normalize $entry
+        if ($have.ContainsKey($n)) { Write-Host "  $entry is already on the $($Scope.ToLower()) PATH"; continue }
+        if (-not (Test-Path $n -PathType Container)) { Write-Warning "$entry doesn't exist, so it wasn't added to the $($Scope.ToLower()) PATH."; continue }
+        $missing += $entry
+        $have[$n] = $true   # in case it's listed twice
+    }
+    if (-not $missing) { return }
+
+    if ($Scope -eq 'Machine') {
+        $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        if (-not $isAdmin) {
+            Write-Warning "These need adding to the machine PATH, which needs an elevated install.ps1: $($missing -join '; ')"
+            return
+        }
+    }
+
+    $new = (@($current.TrimEnd(';')) + $missing | Where-Object { $_ }) -join ';'
+    $key = $hive.OpenSubKey($subKey, $true)
+    $key.SetValue('Path', $new, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    $key.Close()
+    foreach ($entry in $missing) { Write-Host "  Added $entry to the $($Scope.ToLower()) PATH" }
+    Send-EnvironmentChange
+}
+
+Write-Step 'Adding the repo''s path\*.txt folders to PATH'
+Add-PathEntries 'User'    (Join-Path $DotfilesPath 'path\user.txt')
+Add-PathEntries 'Machine' (Join-Path $DotfilesPath 'path\machine.txt')
 Update-SessionPath
 
 # ---------------------------------------------------------------------------

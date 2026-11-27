@@ -12,6 +12,7 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`git/gitattributes`](git/gitattributes) | Global git attributes: LF line endings by default, CRLF for `.sln`, `.reg`, `.bat`, `.cmd` and `.ps1`. `~/.gitconfig` points `core.attributesFile` at it. |
 | [`readline/inputrc`](readline/inputrc) | Shared readline settings for Git Bash. `~/.inputrc` includes it with `$include` and keeps anything machine-specific. |
 | [`registry/`](registry/) | `.reg` files that `install.ps1` imports. `{{DotfilesParent}}` in a file becomes the folder that holds this repo. Each has an undo file in `registry/undo/`, which is never imported automatically. |
+| [`path/user.txt`](path/user.txt), [`path/machine.txt`](path/machine.txt) | Folders to add to the user and machine PATH (one per line), for packages that don't add themselves. Entries are only ever added, never removed. The machine list needs `install.ps1` run as administrator. |
 | [`pwsh/modules.txt`](pwsh/modules.txt) | PowerShell Gallery modules to install (one per line). |
 | [`uv/tools.txt`](uv/tools.txt) | Python CLI tools to install with `uv tool install` (one per line). uv itself comes from the winget list. |
 | [`uv/uv.toml`](uv/uv.toml) | Shared uv settings. The user environment variable `UV_CONFIG_FILE` points uv at it, so edits apply right away. The cache path is per machine, so it isn't in here: `UV_CACHE_DIR` sets it. |
@@ -25,7 +26,7 @@ In Windows PowerShell (the one that ships with Windows):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | iex"
 ```
 
-This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
+This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
 
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
 
@@ -73,6 +74,7 @@ reg import registry\undo\explorer-start-folder.reg
 ## Updating the lists
 
 - **Packages:** `winget export -o winget\winget-packages.json`
+- **PATH folders:** add the folder to `path/user.txt` (or `path/machine.txt` if it must be machine-wide)
 - **Modules:** add the module name to `pwsh/modules.txt`
 - **uv tools:** add the package name to `uv/tools.txt` (`uv tool list` shows what's installed)
 

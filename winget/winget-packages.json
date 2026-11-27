@@ -1,6 +1,6 @@
 {
 	"$schema" : "https://aka.ms/winget-packages.schema.2.0.json",
-	"CreationDate" : "2026-11-26T15:53:34.597-00:00",
+	"CreationDate" : "2026-11-27T13:58:06.535-00:00",
 	"Sources" : 
 	[
 		{
@@ -26,6 +26,9 @@
 				},
 				{
 					"PackageIdentifier" : "Git.Git"
+				},
+				{
+					"PackageIdentifier" : "shinchiro.mpv"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.Office"
