@@ -12,13 +12,14 @@
       3. Clone the dotfiles repo (or pull if already cloned)
       4. Install any package from the repo's winget\*.json lists that isn't installed yet
       5. Install the PowerShell 7 modules listed in pwsh\modules.txt
-      6. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
-      7. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
-      8. Make ~/.inputrc include the repo's readline\inputrc
-      9. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     10. Make new Windows Terminal tabs start in the folder that holds the repo
-     11. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
-     12. Pin that folder to File Explorer's Quick access
+      6. Point uv at the repo's uv\uv.toml, and put uv's cache on the repo's drive so uv can hardlink
+      7. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
+      8. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
+      9. Make ~/.inputrc include the repo's readline\inputrc
+     10. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     11. Make new Windows Terminal tabs start in the folder that holds the repo
+     12. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
+     13. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -144,6 +145,37 @@ else {
     }
 }
 
+# ---------------------------------------------------------------------------
+# uv's settings live in the repo's uv\uv.toml. uv has no include directive, so the
+# user environment variable UV_CONFIG_FILE points uv at that file instead; uv reads
+# it from every shell, in place of %APPDATA%\uv\uv.toml.
+#
+# The cache can't go in that shared file, because it depends on this machine's
+# drives: uv hardlinks packages from its cache into each project's .venv, but
+# hardlinks can't cross drives, and the default cache is under %LOCALAPPDATA%
+# (usually C:). So when this clone, and the projects beside it, is on another
+# drive, UV_CACHE_DIR puts the cache on that drive.
+function Set-UserEnv($Name, $Value) {
+    $current = [Environment]::GetEnvironmentVariable($Name, 'User')
+    if ($current -eq $Value) { Write-Host "  $Name is already $Value" }
+    elseif ($current) { Write-Warning "$Name is already set to $current, so it was left alone. Expected $Value." }
+    else {
+        [Environment]::SetEnvironmentVariable($Name, $Value, 'User')
+        Set-Item "env:$Name" $Value   # for the uv tool installs below
+        Write-Host "  Set $Name to $Value"
+    }
+}
+
+Write-Step 'Pointing uv at the repo''s uv\uv.toml'
+Set-UserEnv 'UV_CONFIG_FILE' (Join-Path $DotfilesPath 'uv\uv.toml')
+$repoDrive = [IO.Path]::GetPathRoot($DotfilesPath)
+if ($repoDrive -ne [IO.Path]::GetPathRoot($env:LOCALAPPDATA)) {
+    Set-UserEnv 'UV_CACHE_DIR' (Join-Path $repoDrive '.cache\uv')
+}
+$appdataUvConfig = Join-Path $env:APPDATA 'uv\uv.toml'
+if (Test-Path $appdataUvConfig) {
+    Write-Warning "uv now ignores $appdataUvConfig. Move any settings you want from it into uv\uv.toml, then delete it."
+}
 # ---------------------------------------------------------------------------
 # uv itself comes from the winget list (astral-sh.uv). `uv tool install` puts each
 # tool's executables in uv's tool bin folder (~\.local\bin), and

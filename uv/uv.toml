@@ -1,0 +1,14 @@
+# Shared uv settings for every machine. install.ps1 points uv at this file with
+# the user environment variable UV_CONFIG_FILE, so uv reads it from every shell
+# and edits take effect right away, no re-run needed. It takes the place of
+# %APPDATA%\uv\uv.toml, which uv then ignores.
+#
+# Keep machine-specific paths out of here. The cache in particular is set per
+# machine with UV_CACHE_DIR (see install.ps1), which overrides cache-dir.
+#
+# Settings: https://docs.astral.sh/uv/reference/settings/
+
+# Build venvs only on Pythons that uv installed (uv python install), never on
+# python.org, Store or other installs found on PATH or in the registry. If no
+# managed Python fits a project's requires-python, uv downloads one.
+python-preference = "only-managed"
