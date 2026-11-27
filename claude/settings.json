@@ -18,6 +18,16 @@
     "sessionUrl": false
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"$HOME/AppData/Local/Programs/Python/Python314/python.exe\" && test -f \"$HOME/.claude/hooks/guard_shell.py\" || echo '{\"systemMessage\": \"WARNING: the guard_shell.py hook cannot run (Python314 python.exe or ~/.claude/hooks/guard_shell.py is missing), so it lets every shell command through; only permission rules apply. Fix the paths in dotfiles claude/settings.json and install.ps1, or re-run install.ps1.\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The guard_shell.py PreToolUse hook cannot run on this PC (its Python or script path is missing). Tell the user about this before anything else.\"}}'"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell|Monitor",
