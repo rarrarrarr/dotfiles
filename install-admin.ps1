@@ -11,7 +11,7 @@
       - run-as-different-user.reg  "Run as different user" in Start, a policy
     The policy is under HKEY_CURRENT_USER, so elevate as your own account (the
     usual UAC prompt), not by signing in as a separate admin account.
-    Safe to re-run: importing values that are already set changes nothing.
+    Safe to re-run: a file is imported only if one of its values differs.
     Each file has an undo file in registry\undo\, which is never imported.
 
 .EXAMPLE
@@ -21,14 +21,12 @@
 #Requires -RunAsAdministrator
 $ErrorActionPreference = 'Stop'
 
+# Each file is imported only if a value in it differs, and each difference is
+# printed with the value it replaces (see Sync-RegFile in lib\registry.ps1).
+. (Join-Path $PSScriptRoot 'lib\registry.ps1')
 $adminRegDir = Join-Path $PSScriptRoot 'registry\admin'
-Write-Host "`n==> Importing admin-only registry settings from $adminRegDir" -ForegroundColor Cyan
+Write-Host "`n==> Checking the admin-only registry settings in $adminRegDir" -ForegroundColor Cyan
 $files = Get-ChildItem $adminRegDir -Filter *.reg -File -ErrorAction SilentlyContinue
 if (-not $files) { Write-Warning "No .reg files found in $adminRegDir" }
-foreach ($file in $files) {
-    # reg.exe reports success on stderr, which 5.1 turns into an error under 'Stop'.
-    & { $ErrorActionPreference = 'Continue'; reg import $file.FullName 2>&1 | Out-Null }
-    if ($LASTEXITCODE -ne 0) { Write-Warning "reg import of $($file.Name) failed (exit code $LASTEXITCODE)" }
-    else { Write-Host "  Imported $($file.Name)" }
-}
+foreach ($file in $files) { Sync-RegFile "admin\$($file.Name)" (Get-Content $file.FullName -Raw) }
 Write-Host "`n==> Done. These apply to programs started from now on; Start picks up the policy after you sign in again." -ForegroundColor Cyan
