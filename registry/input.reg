@@ -10,3 +10,28 @@ Windows Registry Editor Version 5.00
 ; Pressing Shift five times doesn't turn on Sticky Keys
 [HKEY_CURRENT_USER\Control Panel\Accessibility\StickyKeys]
 "Flags"="506"
+
+; Mouse wheel scrolls 7 lines, and 11 characters sideways (the default is 3 and 3); a thicker text cursor
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"WheelScrollLines"="7"
+"WheelScrollChars"="11"
+"CaretWidth"=dword:00000002
+
+; Print Screen takes a screenshot instead of opening the Snipping Tool
+[HKEY_CURRENT_USER\Control Panel\Keyboard]
+"PrintScreenKeyForSnippingEnabled"=dword:00000000
+
+; Underline access keys in menus
+[HKEY_CURRENT_USER\Control Panel\Accessibility\Keyboard Preference]
+"On"="1"
+
+; Text suggestions when typing on the physical keyboard, in every installed language
+[HKEY_CURRENT_USER\Software\Microsoft\Input\Settings]
+"EnableHwkbTextPrediction"=dword:00000001
+"MultilingualEnabled"=dword:00000001
+
+; Touch keyboard: no autocorrect, no automatic capitals, no period after a double space
+[HKEY_CURRENT_USER\Software\Microsoft\TabletTip\1.7]
+"EnableAutocorrection"=dword:00000000
+"EnableAutoShiftEngage"=dword:00000000
+"EnableDoubleTapSpace"=dword:00000000

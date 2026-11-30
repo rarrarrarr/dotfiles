@@ -1,9 +1,8 @@
 Windows Registry Editor Version 5.00
 
-; Dark mode, and the accent color on Start, the taskbar and title bars, for the
-; current user. The accent color itself isn't here: Windows keeps it as a binary
-; palette, so pick it in Settings > Personalization > Colors. Signing out and back
-; in applies everything. Undo with undo\appearance.reg.
+; Dark mode, the accent color (green) and where it shows, and the screen saver, for
+; the current user. Signing out and back in applies everything. Undo with
+; undo\appearance.reg.
 
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize]
 "AppsUseLightTheme"=dword:00000000
@@ -12,3 +11,22 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM]
 "ColorPrevalence"=dword:00000001
+
+; The accent color itself (green), for Start, the taskbar and title bars
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent]
+"AccentPalette"=hex:c1,f9,6c,00,99,f6,18,00,61,a9,07,00,49,82,05,00,3e,72,04,00,25,4b,03,00,0d,28,01,00,48,68,60,00
+"AccentColorMenu"=dword:ff058249
+"StartColorMenu"=dword:ff04723e
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\DWM]
+"AccentColor"=dword:ff058249
+"ColorizationColor"=dword:c4498205
+"ColorizationAfterglow"=dword:c4498205
+"EnableWindowColorization"=dword:00000001
+
+; Screen saver: Ribbons after 15 minutes, no password when it ends
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"SCRNSAVE.EXE"="C:\\WINDOWS\\system32\\Ribbons.scr"
+"ScreenSaveActive"="1"
+"ScreenSaveTimeOut"="900"
+"ScreenSaverIsSecure"="0"

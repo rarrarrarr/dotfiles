@@ -7,3 +7,23 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\Control Panel\Accessibility\StickyKeys]
 "Flags"="510"
+
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"WheelScrollLines"="3"
+"WheelScrollChars"="3"
+"CaretWidth"=dword:00000001
+
+[HKEY_CURRENT_USER\Control Panel\Keyboard]
+"PrintScreenKeyForSnippingEnabled"=-
+
+[HKEY_CURRENT_USER\Control Panel\Accessibility\Keyboard Preference]
+"On"="0"
+
+[HKEY_CURRENT_USER\Software\Microsoft\Input\Settings]
+"EnableHwkbTextPrediction"=-
+"MultilingualEnabled"=-
+
+[HKEY_CURRENT_USER\Software\Microsoft\TabletTip\1.7]
+"EnableAutocorrection"=-
+"EnableAutoShiftEngage"=-
+"EnableDoubleTapSpace"=-

@@ -18,3 +18,28 @@ Windows Registry Editor Version 5.00
 ; Show the full path in the title bar
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState]
 "FullPath"=dword:00000001
+
+; Show empty drives, folder merge conflicts, and encrypted or compressed NTFS files in color; always show cloud files' availability in the navigation pane
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
+"HideDrivesWithNoMedia"=dword:00000000
+"HideMergeConflicts"=dword:00000000
+"ShowEncryptCompressedColor"=dword:00000001
+"NavPaneShowAllCloudStates"=dword:00000001
+
+; The file copy dialog opens with "More details"
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager]
+"EnthusiastMode"=dword:00000001
+
+; No recommendations on Explorer's Home page
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer]
+"ShowRecommendations"=dword:00000000
+
+; Desktop icons: 0 shows one, 1 hides it. This PC {20D04FE0...}, your user folder {59031a47...} and Network {F02C1A0D...} are shown
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel]
+"{59031a47-3f72-44a7-89c5-5595fe6b30ee}"=dword:00000000
+"{20D04FE0-3AEA-1069-A2D8-08002B30309D}"=dword:00000000
+"{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}"=dword:00000000
+"{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}"=dword:00000001
+"{9999142B-B5A7-45BE-81A2-C1FAA4486EE8}"=dword:00000001
+"{7D562567-D604-4BA2-87FE-C928FB83FA77}"=dword:00000001
+"{E26FD2C5-DB63-4E32-92C4-11E5C2DC88CA}"=dword:00000001

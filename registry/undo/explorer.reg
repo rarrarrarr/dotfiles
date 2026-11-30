@@ -12,3 +12,24 @@ Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState]
 "FullPath"=dword:00000000
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
+"HideDrivesWithNoMedia"=-
+"HideMergeConflicts"=-
+"ShowEncryptCompressedColor"=-
+"NavPaneShowAllCloudStates"=-
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager]
+"EnthusiastMode"=-
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer]
+"ShowRecommendations"=-
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel]
+"{59031a47-3f72-44a7-89c5-5595fe6b30ee}"=-
+"{20D04FE0-3AEA-1069-A2D8-08002B30309D}"=-
+"{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}"=-
+"{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}"=-
+"{9999142B-B5A7-45BE-81A2-C1FAA4486EE8}"=-
+"{7D562567-D604-4BA2-87FE-C928FB83FA77}"=-
+"{E26FD2C5-DB63-4E32-92C4-11E5C2DC88CA}"=-

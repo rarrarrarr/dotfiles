@@ -1,6 +1,6 @@
 Windows Registry Editor Version 5.00
 
-; Taskbar settings for the current user. They apply after Explorer restarts or you
+; Taskbar and Start settings for the current user. They apply after Explorer restarts or you
 ; sign in again. Undo with undo\taskbar.reg.
 
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
@@ -17,3 +17,7 @@ Windows Registry Editor Version 5.00
 ; "End task" in a taskbar button's right-click menu
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings]
 "TaskbarEndTask"=dword:00000001
+
+; Start doesn't show the most-used apps list
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Start]
+"ShowFrequentList"=dword:00000000

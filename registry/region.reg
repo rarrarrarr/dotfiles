@@ -7,3 +7,7 @@ Windows Registry Editor Version 5.00
 [HKEY_CURRENT_USER\Control Panel\International]
 "sShortDate"="MM/dd/yy"
 "sTimeFormat"="hh:mm:ss tt"
+
+; Leading zero in times, to match the hh:mm:ss format above
+[HKEY_CURRENT_USER\Control Panel\International]
+"iTLZero"="1"

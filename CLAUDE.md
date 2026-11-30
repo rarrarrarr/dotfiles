@@ -3,7 +3,7 @@
 ## Installer rules
 
 - `install.ps1` stays thin. A tool's settings live in a repo file next to its other files (like `uv/uv.toml` beside `uv/tools.txt`), and `install.ps1` only points the tool at that file: an env var (`UV_CONFIG_FILE`), an include directive, a source line, or a symlink. It doesn't generate or merge config itself, so future defaults are added by editing one file, not `install.ps1`. Values that differ per machine go in a per-machine mechanism, like a user env var (`UV_CACHE_DIR`).
-- `install.ps1` runs without admin. Anything that needs elevation (HKLM registry values like Developer Mode and `LongPathsEnabled`) goes in a `.reg` file under `registry/admin/`, with an undo file in `registry/undo/`, and `install-admin.ps1` imports it from an elevated shell. `install.ps1` only reads those values, which needs no admin, and warns when `install-admin.ps1` still needs running. The one exception left is `path/machine.txt`, which `install.ps1` adds to the machine PATH when it's elevated and warns about otherwise; moving it to `install-admin.ps1` would follow this rule.
+- `install.ps1` runs without admin. Anything that needs elevation (HKLM registry values like Developer Mode and `LongPathsEnabled`, and policies under `Software\Policies`, even in HKCU) goes in a `.reg` file under `registry/admin/`, with an undo file in `registry/undo/`, and `install-admin.ps1` imports it from an elevated shell. `install.ps1` only reads those values, which needs no admin, and warns when `install-admin.ps1` still needs running. The one exception left is `path/machine.txt`, which `install.ps1` adds to the machine PATH when it's elevated and warns about otherwise; moving it to `install-admin.ps1` would follow this rule.
 
 ## Decided
 

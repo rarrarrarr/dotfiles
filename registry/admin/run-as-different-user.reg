@@ -1,0 +1,11 @@
+Windows Registry Editor Version 5.00
+
+; "Run as different user" in Start's right-click menu. It's a policy, and Windows
+; lets only administrators write policies, even ones in your own HKEY_CURRENT_USER,
+; so install-admin.ps1 imports it, elevated. Elevating as your own account (the
+; usual UAC prompt) writes it to your settings; signing in as a separate admin
+; account would write it to that account's instead. Undo with
+; undo\run-as-different-user.reg.
+
+[HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer]
+"ShowRunAsDifferentUserInStart"=dword:00000001

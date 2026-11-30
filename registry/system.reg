@@ -1,7 +1,7 @@
 Windows Registry Editor Version 5.00
 
-; Clipboard history and advertising ID for the current user. Undo with
-; undo\system.reg.
+; Clipboard history, privacy, lock screen tips, Storage Sense and the default
+; terminal app, for the current user. Undo with undo\system.reg.
 
 ; Clipboard history (Win+V)
 [HKEY_CURRENT_USER\Software\Microsoft\Clipboard]
@@ -10,3 +10,28 @@ Windows Registry Editor Version 5.00
 ; Apps can't use an advertising ID to show personalized ads
 [HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo]
 "Enabled"=dword:00000000
+
+; "Tailored experiences" from diagnostic data off
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Privacy]
+"TailoredExperiencesWithDiagnosticDataEnabled"=dword:00000000
+
+; No fun facts or tips on the lock screen
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager]
+"RotatingLockScreenOverlayEnabled"=dword:00000000
+
+; Storage Sense on, with these cleanup rules: 01 on, 2048 when to run (0 = when disk space is low), 04 delete temp files, 08 and 256 empty Recycle Bin items after 30 days, 32 and 512 never clean Downloads, 128 make unused cloud files online-only after 30 days
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy]
+"01"=dword:00000001
+"2048"=dword:00000000
+"04"=dword:00000001
+"08"=dword:00000001
+"256"=dword:0000001e
+"32"=dword:00000000
+"512"=dword:00000000
+"128"=dword:0000001e
+"1024"=dword:00000001
+
+; Windows Terminal is the default terminal app
+[HKEY_CURRENT_USER\Console\%%Startup]
+"DelegationConsole"="{2EACA947-7F5F-4CFA-BA87-8F7FBEEFBE69}"
+"DelegationTerminal"="{E12CFF52-A866-4C77-9A90-F570A7AA2C6B}"
