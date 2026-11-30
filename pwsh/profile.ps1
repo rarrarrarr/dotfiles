@@ -33,15 +33,35 @@ Register-ArgumentCompleter -Native -CommandName winget -ScriptBlock {
         }
 }
 
-# npm run <script> tab completion. `npm completion` only supports bash and zsh, so
-# this reads the scripts from package.json itself: no Node process, so it's instant.
-# Like npm, it uses the nearest package.json at or above the current folder.
+# npm tab completion. For `npm run <script>` this reads the scripts from package.json
+# itself, so it's instant: like npm, it uses the nearest package.json at or above the
+# current folder. Everything else (commands, flags, package names) comes from npm's
+# own completion, which takes about 0.4s per Tab since it starts Node.
+#
+# `npm completion` is meant for bash: it reads the command line from COMP_CWORD,
+# COMP_LINE and COMP_POINT, and refuses to run unless MSYSTEM is MINGW32 or MINGW64.
+# So this sets those for the one call, the way bash/bashrc does, and puts back
+# whatever was there before.
 Register-ArgumentCompleter -Native -CommandName npm -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $words = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })
-    # The word being completed is the 3rd (npm run <here>); it's empty after a trailing space.
+    # The word being completed; it's a new, empty one after a trailing space.
     $index = if ($wordToComplete) { $words.Count - 1 } else { $words.Count }
-    if ($index -ne 2 -or $words[1] -notin 'run', 'run-script', 'rum', 'urn') { return }
+
+    if ($index -ne 2 -or $words[1] -notin 'run', 'run-script', 'rum', 'urn') {
+        if (-not $wordToComplete) { $words += '' }
+        $line = $commandAst.Extent.Text.Substring(0, [Math]::Min($cursorPosition - $commandAst.Extent.StartOffset, $commandAst.Extent.Text.Length))
+        $compEnv = @{ COMP_CWORD = "$index"; COMP_LINE = $line; COMP_POINT = "$($line.Length)"; MSYSTEM = 'MINGW64' }
+        $saved = @{}
+        foreach ($name in $compEnv.Keys) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $compEnv[$name]) }
+        try { $results = @(npm completion -- @words 2>$null) }
+        finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
+        foreach ($r in $results) {
+            if (-not $r) { continue }
+            [System.Management.Automation.CompletionResult]::new($r, $r, 'ParameterValue', $r)
+        }
+        return
+    }
 
     $dir = (Get-Location -PSProvider FileSystem).ProviderPath
     while ($dir -and -not (Test-Path -LiteralPath (Join-Path $dir 'package.json'))) { $dir = Split-Path $dir }
