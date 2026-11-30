@@ -22,8 +22,13 @@ npm() {
 
 # Source the completion script that ships with npm, next to whichever npm is on
 # PATH, so it follows npm upgrades. That's the same script `npm completion`
-# prints, without starting Node (about 0.4s) in every new shell.
+# prints, without starting Node (about 0.4s) in every new shell. When that npm is
+# mise's shim, which has nothing beside it, `mise which` gives the real one
+# (about 0.06s); any version's script works for every version.
 __npm_bin=$(type -P npm)
+if [ -n "$__npm_bin" ] && [ ! -f "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh" ] && type -P mise >/dev/null; then
+    __npm_bin=$(cygpath -u "$(mise which npm 2>/dev/null)" 2>/dev/null)
+fi
 if [ -n "$__npm_bin" ] && [ -f "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh" ]; then
     . "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh"
 fi
