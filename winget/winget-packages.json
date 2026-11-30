@@ -1,6 +1,6 @@
 {
 	"$schema" : "https://aka.ms/winget-packages.schema.2.0.json",
-	"CreationDate" : "2026-11-27T13:58:06.535-00:00",
+	"CreationDate" : "2026-11-29T21:17:49.647-00:00",
 	"Sources" : 
 	[
 		{
@@ -134,9 +134,6 @@
 				},
 				{
 					"PackageIdentifier" : "PrimateLabs.Geekbench.6"
-				},
-				{
-					"PackageIdentifier" : "Graphviz.Graphviz"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.Edge"
