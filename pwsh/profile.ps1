@@ -33,6 +33,31 @@ Register-ArgumentCompleter -Native -CommandName winget -ScriptBlock {
         }
 }
 
+# npm run <script> tab completion. `npm completion` only supports bash and zsh, so
+# this reads the scripts from package.json itself: no Node process, so it's instant.
+# Like npm, it uses the nearest package.json at or above the current folder.
+Register-ArgumentCompleter -Native -CommandName npm -ScriptBlock {
+    param($wordToComplete, $commandAst, $cursorPosition)
+    $words = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })
+    # The word being completed is the 3rd (npm run <here>); it's empty after a trailing space.
+    $index = if ($wordToComplete) { $words.Count - 1 } else { $words.Count }
+    if ($index -ne 2 -or $words[1] -notin 'run', 'run-script', 'rum', 'urn') { return }
+
+    $dir = (Get-Location -PSProvider FileSystem).ProviderPath
+    while ($dir -and -not (Test-Path -LiteralPath (Join-Path $dir 'package.json'))) { $dir = Split-Path $dir }
+    if (-not $dir) { return }
+    try { $scripts = (Get-Content -LiteralPath (Join-Path $dir 'package.json') -Raw | ConvertFrom-Json -AsHashtable).scripts }
+    catch { return }
+    if (-not $scripts) { return }
+
+    $prefix = $wordToComplete.Trim('''', '"')
+    foreach ($name in $scripts.Keys) {
+        if (-not $name.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $text = if ($name -match '[\s''"`$;,(){}@&|<>#]') { "'$($name -replace "'", "''")'" } else { $name }
+        [System.Management.Automation.CompletionResult]::new($text, $name, 'ParameterValue', $scripts[$name])
+    }
+}
+
 # 1. Generate completion scripts off the main thread so that the prompt is instantly available
 $global:__completionJob = Start-ThreadJob {
     dotnet completions script pwsh

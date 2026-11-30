@@ -1,0 +1,8 @@
+# Shared Git Bash login settings. ~/.bash_profile sources this file from its first
+# line; anything after that line in ~/.bash_profile is machine-specific.
+#
+# Git Bash windows are login shells, which read ~/.bash_profile but not ~/.bashrc,
+# so this loads ~/.bashrc too. Put shell customizations in bash/bashrc, which every
+# interactive shell reads; this file is only for things to do once per login.
+test -f ~/.profile && . ~/.profile
+test -f ~/.bashrc && . ~/.bashrc

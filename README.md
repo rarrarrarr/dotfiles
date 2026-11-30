@@ -7,7 +7,9 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | Path | What it is |
 | --- | --- |
 | [`install.ps1`](install.ps1) | Sets up a machine from this repo. Safe to re-run. |
-| [`pwsh/profile.ps1`](pwsh/profile.ps1) | PowerShell 7 profile. Tab completion for dotnet, az, git, winget, gh, glab, azd and uv, loaded in the background so the prompt appears right away. |
+| [`pwsh/profile.ps1`](pwsh/profile.ps1) | PowerShell 7 profile. Tab completion for dotnet, az, git, winget, gh, glab, azd and uv, loaded in the background so the prompt appears right away, and for `npm run <script>`, read straight from the nearest `package.json`. |
+| [`bash/bashrc`](bash/bashrc) | Shared Git Bash settings: npm tab completion (`npm run <script>` and the rest), using the script that ships with npm, and a shell that starts in `~` (like the Start menu's Git Bash) moves to the folder that holds this repo. `~/.bashrc` sources it on its first line and keeps anything machine-specific after it. Shell customizations go here. |
+| [`bash/bash_profile`](bash/bash_profile) | Shared Git Bash login settings. Git Bash windows are login shells, which skip `~/.bashrc`, so this loads it. Only for things to do once per login. `~/.bash_profile` sources it on its first line. |
 | [`git/gitconfig`](git/gitconfig) | Shared git settings (delta as the pager, `core.autocrlf = false`). `~/.gitconfig` includes it and keeps the machine-specific parts, like `user.email`. |
 | [`git/gitattributes`](git/gitattributes) | Global git attributes: LF line endings by default, CRLF for `.sln`, `.reg`, `.bat`, `.cmd` and `.ps1`. `~/.gitconfig` points `core.attributesFile` at it. |
 | [`readline/inputrc`](readline/inputrc) | Shared readline settings for Git Bash. `~/.inputrc` includes it with `$include` and keeps anything machine-specific. |
@@ -28,7 +30,7 @@ In Windows PowerShell (the one that ships with Windows):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | iex"
 ```
 
-This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
+This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, makes `~/.bashrc` and `~/.bash_profile` source `bash/bashrc` and `bash/bash_profile`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
 
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
 
@@ -64,6 +66,16 @@ $include X:/projects/github/rarrarrarr/dotfiles/readline/inputrc
 ```
 
 Anything after that line is machine-specific and overrides the shared settings. Changes apply to new Git Bash windows, or press `Ctrl+X Ctrl+R` to reload in the current one.
+
+`~/.bashrc` does the same with a plain `.` line, since bash has no include directive:
+
+```bash
+test -f 'X:/projects/github/rarrarrarr/dotfiles/bash/bashrc' && . 'X:/projects/github/rarrarrarr/dotfiles/bash/bashrc'
+```
+
+`~/.bash_profile` does the same for `bash/bash_profile`. Which one to edit: Git Bash windows are login shells and read only `~/.bash_profile`; other interactive shells read only `~/.bashrc`. `bash/bash_profile` loads `~/.bashrc`, so every interactive shell runs `bash/bashrc`, which is where shell customizations go.
+
+When it adds a source line, `install.ps1` backs the file up and removes what the repo file now does, so it doesn't run twice: lines that source the same file as a line in the repo file (like `. ~/.bashrc` in the `~/.bash_profile` that Git for Windows generates), and any block that `npm completion >> ~/.bashrc` appended. npm only completes when `MSYSTEM` is `MINGW32` or `MINGW64`, but Git for Windows 2.56 moved to UCRT64, so Git Bash now starts with `MSYSTEM=UCRT64`. `bash/bashrc` wraps `npm` to set `MSYSTEM=MINGW64` for `npm completion` calls only, and leaves the shell's own value alone.
 
 ## Claude Code settings
 

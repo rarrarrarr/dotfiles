@@ -17,11 +17,12 @@
       8. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
       9. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
      10. Make ~/.inputrc include the repo's readline\inputrc
-     11. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     12. Link ~\.claude\settings.json and ~\.claude\hooks to the repo's claude\ folder
-     13. Make new Windows Terminal tabs start in the folder that holds the repo
-     14. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
-     15. Pin that folder to File Explorer's Quick access
+     11. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
+     12. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     13. Link ~\.claude\settings.json and ~\.claude\hooks to the repo's claude\ folder
+     14. Make new Windows Terminal tabs start in the folder that holds the repo
+     15. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
+     16. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -337,6 +338,49 @@ else {
     [IO.File]::WriteAllText($homeInputrc, "$content`n", (New-Object Text.UTF8Encoding $false))
     Write-Host "  Added `$include to ~/.inputrc"
 }
+
+# ---------------------------------------------------------------------------
+# ~/.bashrc (read by every interactive Git Bash) and ~/.bash_profile (read by login
+# shells, which Git Bash windows are) each source the matching file in the repo's
+# bash\ folder on their first line. Bash has no include directive, so it's a `.`
+# line. Existing lines are kept after it, so they still run and override it,
+# except copies of what the repo file already does: a line in both that sources
+# a file (Git for Windows' stub ~/.bash_profile has `. ~/.bashrc`, which would
+# then run twice), and a block appended by `npm completion >> ~/.bashrc` (the
+# repo's bashrc loads npm's completion itself).
+function Add-BashSourceLine($HomeFile, $RepoFile) {
+    $repoPath = $RepoFile -replace '\\', '/'
+    $name = "~/$(Split-Path $HomeFile -Leaf)"
+    $sourceLine = "test -f '$repoPath' && . '$repoPath'"
+    Write-Step "Making $name source $repoPath"
+    $repoSources = @(Get-Content $RepoFile | ForEach-Object Trim | Where-Object { $_ -match '(^|[\s;&|])(\.|source)\s' })
+    $existing = if (Test-Path $HomeFile) { @(Get-Content $HomeFile) } else { @() }
+    $kept = [Collections.Generic.List[string]]::new()
+    $dropped = [Collections.Generic.List[string]]::new()
+    $inNpmBlock = $false
+    foreach ($line in $existing) {
+        if ($line.Trim() -eq '###-begin-npm-completion-###') { $inNpmBlock = $true; $dropped.Add('the npm completion block'); continue }
+        if ($inNpmBlock) { if ($line.Trim() -eq '###-end-npm-completion-###') { $inNpmBlock = $false }; continue }
+        if ($repoSources -contains $line.Trim()) { $dropped.Add($line.Trim()); continue }
+        $kept.Add($line)
+    }
+    $hasSource = $kept.Count -and $kept[0].Trim() -eq $sourceLine
+    if ($hasSource -and -not $dropped.Count) { Write-Host "  $name already sources it"; return }
+
+    if ($existing) {
+        $backup = "$HomeFile.bak-$(Get-Date -Format yyyyMMddHHmmss)"
+        Copy-Item $HomeFile $backup
+        Write-Host "  Backed up existing $name to $backup"
+    }
+    $lines = @($sourceLine) + @($kept | Where-Object { $_.Trim() -ne $sourceLine })
+    # No BOM and LF endings: bash would run a BOM as part of the first command, and a CR as part of every line.
+    [IO.File]::WriteAllText($HomeFile, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
+    if (-not $hasSource) { Write-Host "  Added the source line to $name" }
+    foreach ($d in $dropped) { Write-Host "  Removed $d from $name ($(Split-Path $RepoFile -Leaf) in the repo does it now)" }
+}
+
+Add-BashSourceLine (Join-Path $HOME '.bashrc')       (Join-Path $DotfilesPath 'bash\bashrc')
+Add-BashSourceLine (Join-Path $HOME '.bash_profile') (Join-Path $DotfilesPath 'bash\bash_profile')
 
 # ---------------------------------------------------------------------------
 # Ask pwsh 7 for its own $PROFILE path; 5.1's $PROFILE points somewhere else,

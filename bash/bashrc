@@ -1,0 +1,30 @@
+# Shared Git Bash settings. ~/.bashrc sources this file from its first line;
+# anything after that line in ~/.bashrc is machine-specific and runs after this.
+
+# Everything below is for interactive shells only.
+case $- in *i*) ;; *) return ;; esac
+
+# A shell that starts in ~ (like the Start menu's Git Bash, which always starts
+# there) moves to the folder that holds this repo, worked out from where this file
+# is. Shells started in another folder (VS Code, "Open Git Bash here") stay put.
+[ "$PWD" = "$HOME" ] && cd "$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
+
+# --- npm tab completion (npm run <script>, npm install --<flag>, ...) --------
+# npm only completes in shells whose MSYSTEM is MINGW32 or MINGW64, but Git for
+# Windows 2.56+ starts bash with MSYSTEM=UCRT64 (its MINGW64 -> UCRT64 move).
+# npm checks on every Tab, not just once, so this wrapper sets MSYSTEM=MINGW64
+# for `npm completion` calls only and leaves the shell's MSYSTEM alone.
+npm() {
+    if [ "$1" = completion ]; then MSYSTEM=MINGW64 command npm "$@"
+    else command npm "$@"
+    fi
+}
+
+# Source the completion script that ships with npm, next to whichever npm is on
+# PATH, so it follows npm upgrades. That's the same script `npm completion`
+# prints, without starting Node (about 0.4s) in every new shell.
+__npm_bin=$(type -P npm)
+if [ -n "$__npm_bin" ] && [ -f "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh" ]; then
+    . "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh"
+fi
+unset __npm_bin
