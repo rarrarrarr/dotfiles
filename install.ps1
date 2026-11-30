@@ -14,14 +14,17 @@
       5. Add the folders listed in path\user.txt and path\machine.txt to the user and machine PATH
       6. Install the PowerShell 7 modules listed in pwsh\modules.txt
       7. Point uv at the repo's uv\uv.toml, and put uv's cache on the repo's drive so uv can hardlink
-      8. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH
+      8. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH,
+         and the global npm packages listed in npm\packages.txt
       9. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
      10. Make ~/.inputrc include the repo's readline\inputrc
      11. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
      12. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     13. Link ~\.claude\settings.json and ~\.claude\hooks to the repo's claude\ folder
+     13. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
      14. Make new Windows Terminal tabs start in the folder that holds the repo
-     15. Import the repo's registry\*.reg files (File Explorer opens to that same folder)
+     15. Import the repo's registry\*.reg files (File Explorer opens to that same folder, plus
+         Explorer, taskbar, appearance, input, region and clipboard settings), and check
+         whether install-admin.ps1 still needs running for registry\admin\*.reg
      16. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
@@ -285,6 +288,36 @@ else {
 }
 
 # ---------------------------------------------------------------------------
+# Global npm packages go into the active Node version's folder, and nvm-windows
+# gives each version its own, so this installs them for whichever version
+# `nvm use` picked. Re-run after switching to a new one.
+$npmList = Join-Path $DotfilesPath 'npm\packages.txt'
+Write-Step "Installing global npm packages from $npmList"
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+    Write-Warning "npm isn't on PATH, so global npm packages were skipped. Install Node (nvm install lts, then nvm use lts), then re-run."
+}
+elseif (-not (Test-Path $npmList)) {
+    Write-Warning "No npm package list at $npmList"
+}
+else {
+    # npm writes warnings to stderr, which 5.1 turns into an error under 'Stop'.
+    $globals = & { $ErrorActionPreference = 'Continue'; npm ls -g --depth=0 --json 2>$null | Out-String }
+    $installedNpm = @{}
+    try { foreach ($n in ($globals | ConvertFrom-Json).dependencies.PSObject.Properties.Name) { $installedNpm[$n] = $true } }
+    catch { Write-Warning "Couldn't list global npm packages; npm will check each listed package itself." }
+    # One package per line, optionally with a version; blank lines and # comments are ignored.
+    $packages = Get-Content $npmList |
+        ForEach-Object { ($_ -replace '#.*$', '').Trim() } |
+        Where-Object { $_ }
+    foreach ($p in $packages) {
+        $name = $p -replace '(?<=.)@[^/]*$', ''   # pnpm@12 -> pnpm, @scope/pkg@1 -> @scope/pkg
+        if ($installedNpm.ContainsKey($name)) { Write-Host "  $name is already installed"; continue }
+        & { $ErrorActionPreference = 'Continue'; npm install -g $p 2>&1 | ForEach-Object { "  $_" } }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "npm install -g $p failed (exit code $LASTEXITCODE)" }
+    }
+}
+
+# ---------------------------------------------------------------------------
 # ~/.gitconfig keeps machine-specific values (user.email, credential helpers) and
 # includes the shared settings from the repo. A symlink wouldn't survive
 # `git config --global`, which replaces the file whenever it writes.
@@ -458,10 +491,8 @@ $claudeDir     = Join-Path $HOME '.claude'
 $repoClaude    = Join-Path $DotfilesPath 'claude'
 $homeHooks     = Join-Path $claudeDir 'hooks'
 $repoHooks     = Join-Path $repoClaude 'hooks'
-$homeSettings  = Join-Path $claudeDir 'settings.json'
-$repoSettings  = Join-Path $repoClaude 'settings.json'
 $stamp         = Get-Date -Format yyyyMMddHHmmss
-Write-Step "Linking ~\.claude\settings.json and ~\.claude\hooks to $repoClaude"
+Write-Step "Linking ~\.claude\settings.json, CLAUDE.md and hooks to $repoClaude"
 New-Item -ItemType Directory -Force -Path $claudeDir | Out-Null
 
 $item = Get-Item $homeHooks -Force -ErrorAction SilentlyContinue
@@ -477,18 +508,22 @@ else {
     Write-Host "  $homeHooks now points at $repoHooks"
 }
 
-$item = Get-Item $homeSettings -Force -ErrorAction SilentlyContinue
-if ($item -and $item.LinkType -eq 'SymbolicLink' -and @($item.Target) -contains $repoSettings) {
-    Write-Host "  $homeSettings already points at the repo"
-}
-else {
+# ~\.claude\CLAUDE.md (instructions for every project) is linked the same way.
+foreach ($fileName in 'settings.json', 'CLAUDE.md') {
+    $homeFile = Join-Path $claudeDir $fileName
+    $repoFile = Join-Path $repoClaude $fileName
+    $item = Get-Item $homeFile -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType -eq 'SymbolicLink' -and @($item.Target) -contains $repoFile) {
+        Write-Host "  $homeFile already points at the repo"
+        continue
+    }
     if ($item) {
-        $same = -not $item.LinkType -and (Get-Content $homeSettings -Raw) -eq (Get-Content $repoSettings -Raw)
-        if ($same) { Remove-Item $homeSettings }
+        $same = -not $item.LinkType -and (Get-Content $homeFile -Raw) -eq (Get-Content $repoFile -Raw)
+        if ($same) { Remove-Item $homeFile }
         else {
-            $backup = "$homeSettings.bak-$stamp"
-            Move-Item $homeSettings $backup
-            Write-Warning "$homeSettings differed from the repo's, so it was moved to $backup. Copy any change you want to keep into $repoSettings."
+            $backup = "$homeFile.bak-$stamp"
+            Move-Item $homeFile $backup
+            Write-Warning "$homeFile differed from the repo's, so it was moved to $backup. Copy any change you want to keep into $repoFile."
         }
     }
     # Windows PowerShell 5.1 can't make a symlink without admin even in Developer Mode; pwsh 7 can.
@@ -498,14 +533,14 @@ else {
         pwsh -NoProfile -Command {
             param($link, $target)
             New-Item -ItemType SymbolicLink -Path $link -Target $target -ErrorAction Stop | Out-Null
-        } -args $homeSettings, $repoSettings 2>&1 | Out-Null
+        } -args $homeFile, $repoFile 2>&1 | Out-Null
     }
     if ($LASTEXITCODE -eq 0) {
-        Write-Host "  $homeSettings now points at $repoSettings"
+        Write-Host "  $homeFile now points at $repoFile"
     }
     else {
-        Copy-Item $repoSettings $homeSettings
-        Write-Warning "Couldn't make a symlink, so $repoSettings was copied to $homeSettings. Turn on Developer Mode (Settings > System > For developers) or run elevated, then re-run to link it."
+        Copy-Item $repoFile $homeFile
+        Write-Warning "Couldn't make a symlink, so $repoFile was copied to $homeFile. Turn on Developer Mode (run install-admin.ps1 elevated, or Settings > System > For developers), then re-run to link it."
     }
 }
 
@@ -577,6 +612,33 @@ foreach ($file in $regFiles) {
     if ($exit -ne 0) { Write-Warning "reg import of $($file.Name) failed (exit code $exit)" }
     else { Write-Host "  Imported $($file.Name)" }
 }
+
+# registry\admin\*.reg change HKEY_LOCAL_MACHINE, which needs admin, so
+# install-admin.ps1 imports them. Reading them needs no admin, so this only checks
+# whether they're all set already, and says so if that script still needs running.
+# Understands dword and string values, which is all those files use; a line it
+# can't read counts as not set, so it never wrongly says everything is set.
+function Get-RegFileDifferences($Path) {
+    $key = $null
+    foreach ($line in (Get-Content $Path)) {
+        $line = $line.Trim()
+        if (-not $line -or $line.StartsWith(';') -or $line -like 'Windows Registry Editor*') { continue }
+        if ($line -match '^\[(.+)\]$') { $keyName = $Matches[1]; $key = Get-Item "Registry::$keyName" -ErrorAction SilentlyContinue; continue }
+        if ($line -match '^"([^"]+)"=dword:([0-9a-fA-F]{8})$') { $name = $Matches[1]; $want = [Convert]::ToUInt32($Matches[2], 16) }
+        elseif ($line -match '^"([^"]+)"="(.*)"$') { $name = $Matches[1]; $want = $Matches[2] -replace '\\(.)', '$1' }
+        else { "$keyName ($line)"; continue }
+        $have = if ($key) { $key.GetValue($name, $null, 'DoNotExpandEnvironmentNames') } else { $null }
+        if ($have -is [int]) { $have = [BitConverter]::ToUInt32([BitConverter]::GetBytes($have), 0) }   # dwords read back signed
+        if ($null -eq $have -or "$have" -cne "$want") { "$keyName\$name" }
+    }
+}
+
+$adminRegDir = Join-Path $regDir 'admin'
+$notSet = @(foreach ($file in (Get-ChildItem $adminRegDir -Filter *.reg -File -ErrorAction SilentlyContinue)) {
+    if (Get-RegFileDifferences $file.FullName) { $file.Name }
+})
+if ($notSet) { Write-Warning "Machine-wide settings not set yet: $($notSet -join ', '). Run install-admin.ps1 from an elevated PowerShell." }
+else { Write-Host "  The machine-wide settings in registry\admin\ are all set" }
 
 # ---------------------------------------------------------------------------
 # Pin the same folder to Explorer's Quick access/Home, so it's one click away even

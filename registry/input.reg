@@ -1,0 +1,12 @@
+Windows Registry Editor Version 5.00
+
+; Mouse and keyboard settings for the current user. They apply the next time you
+; sign in. Undo with undo\input.reg.
+
+; Pointer speed 16 of 20 (the default is 10)
+[HKEY_CURRENT_USER\Control Panel\Mouse]
+"MouseSensitivity"="16"
+
+; Pressing Shift five times doesn't turn on Sticky Keys
+[HKEY_CURRENT_USER\Control Panel\Accessibility\StickyKeys]
+"Flags"="506"

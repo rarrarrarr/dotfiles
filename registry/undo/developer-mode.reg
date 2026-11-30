@@ -1,0 +1,6 @@
+Windows Registry Editor Version 5.00
+
+; Turns Developer Mode off again. Machine-wide, so import it elevated.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock]
+"AllowDevelopmentWithoutDevLicense"=dword:00000000

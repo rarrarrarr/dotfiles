@@ -1,0 +1,12 @@
+Windows Registry Editor Version 5.00
+
+; Clipboard history and advertising ID for the current user. Undo with
+; undo\system.reg.
+
+; Clipboard history (Win+V)
+[HKEY_CURRENT_USER\Software\Microsoft\Clipboard]
+"EnableClipboardHistory"=dword:00000001
+
+; Apps can't use an advertising ID to show personalized ads
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo]
+"Enabled"=dword:00000000

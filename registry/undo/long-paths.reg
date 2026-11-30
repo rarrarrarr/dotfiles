@@ -1,0 +1,6 @@
+Windows Registry Editor Version 5.00
+
+; Turns long path support off again. Machine-wide, so import it elevated.
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem]
+"LongPathsEnabled"=dword:00000000

@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+; Lets programs that opt in use paths longer than 260 characters, which deep
+; node_modules folders reach. Machine-wide, so install-admin.ps1 imports it,
+; elevated. Undo with undo\long-paths.reg.
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem]
+"LongPathsEnabled"=dword:00000001

@@ -6,7 +6,8 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 
 | Path | What it is |
 | --- | --- |
-| [`install.ps1`](install.ps1) | Sets up a machine from this repo. Safe to re-run. |
+| [`install.ps1`](install.ps1) | Sets up a machine from this repo, without admin. Safe to re-run. |
+| [`install-admin.ps1`](install-admin.ps1) | The machine-wide settings, which need an elevated run: imports `registry/admin/`. `install.ps1` checks those settings (reading them needs no admin) and says when this needs running. |
 | [`pwsh/profile.ps1`](pwsh/profile.ps1) | PowerShell 7 profile. Tab completion for dotnet, az, git, winget, gh, glab, azd and uv, loaded in the background so the prompt appears right away, and for `npm run <script>`, read straight from the nearest `package.json`. |
 | [`bash/bashrc`](bash/bashrc) | Shared Git Bash settings: npm tab completion (`npm run <script>` and the rest), using the script that ships with npm, and a shell that starts in `~` (like the Start menu's Git Bash) moves to the folder that holds this repo. `~/.bashrc` sources it on its first line and keeps anything machine-specific after it. Shell customizations go here. |
 | [`bash/bash_profile`](bash/bash_profile) | Shared Git Bash login settings. Git Bash windows are login shells, which skip `~/.bashrc`, so this loads it. Only for things to do once per login. `~/.bash_profile` sources it on its first line. |
@@ -14,11 +15,13 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`git/gitattributes`](git/gitattributes) | Global git attributes: LF line endings by default, CRLF for `.sln`, `.reg`, `.bat`, `.cmd` and `.ps1`. `~/.gitconfig` points `core.attributesFile` at it. |
 | [`readline/inputrc`](readline/inputrc) | Shared readline settings for Git Bash. `~/.inputrc` includes it with `$include` and keeps anything machine-specific. |
 | [`claude/settings.json`](claude/settings.json) | Claude Code user settings: no co-author line in commits, permission rules (read-only git/gh allowed; commits, pushes and az changes ask; secret-printing az commands and credential files denied) and the shell hook below. `~\.claude\settings.json` is a symlink to it. |
+| [`claude/CLAUDE.md`](claude/CLAUDE.md) | Claude Code instructions for every project. `~\.claude\CLAUDE.md` is a symlink to it. |
 | [`claude/hooks/`](claude/hooks/) | `guard_shell.py`, a PreToolUse hook that searches the whole text of each Bash/PowerShell command for the same patterns, so wrappers like `pwsh -c` or `a && b` are caught too. `~\.claude\hooks` is a junction to this folder. Test it with `python -I claude\hooks\guard_shell_test.py`; add a line to `guard_shell_cases.txt` for every pattern change. |
-| [`registry/`](registry/) | `.reg` files that `install.ps1` imports. `{{DotfilesParent}}` in a file becomes the folder that holds this repo. Each has an undo file in `registry/undo/`, which is never imported automatically. |
+| [`registry/`](registry/) | Windows settings for the current user, as `.reg` files that `install.ps1` imports: File Explorer's start folder and view options (file extensions, hidden files, compact view, full path), the taskbar, dark mode and accent color, mouse and Sticky Keys, date and time formats, clipboard history and the advertising ID. `{{DotfilesParent}}` in a file becomes the folder that holds this repo. `registry/admin/` holds the machine-wide ones (Developer Mode, long paths), which `install-admin.ps1` imports. Each file has an undo file in `registry/undo/` that puts the Windows defaults back, which is never imported automatically. |
 | [`path/user.txt`](path/user.txt), [`path/machine.txt`](path/machine.txt) | Folders to add to the user and machine PATH (one per line), for packages that don't add themselves. Entries are only ever added, never removed. The machine list needs `install.ps1` run as administrator. |
 | [`pwsh/modules.txt`](pwsh/modules.txt) | PowerShell Gallery modules to install (one per line). |
 | [`uv/tools.txt`](uv/tools.txt) | Python CLI tools to install with `uv tool install` (one per line). uv itself comes from the winget list. |
+| [`npm/packages.txt`](npm/packages.txt) | npm packages to install globally (one per line), like pnpm. With nvm-windows each Node version has its own, so re-run `install.ps1` after switching to a new version. |
 | [`uv/uv.toml`](uv/uv.toml) | Shared uv settings. The user environment variable `UV_CONFIG_FILE` points uv at it, so edits apply right away. The cache path is per machine, so it isn't in here: `UV_CACHE_DIR` sets it. |
 | [`winget/winget-packages.json`](winget/winget-packages.json) | Package lists in `winget export` format. `install.ps1` installs any listed package that's missing. |
 
@@ -30,7 +33,13 @@ In Windows PowerShell (the one that ships with Windows):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | iex"
 ```
 
-This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, makes `~/.bashrc` and `~/.bash_profile` source `bash/bashrc` and `bash/bash_profile`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
+This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, installs the global npm packages in `npm/packages.txt`, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, makes `~/.bashrc` and `~/.bash_profile` source `bash/bashrc` and `bash/bash_profile`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json`, `~\.claude\CLAUDE.md` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder, and set the Windows settings listed above), and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
+
+Last, it checks the machine-wide settings in `registry/admin/` and, if any aren't set, says to run this from an elevated PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-admin.ps1
+```
 
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
 
@@ -81,7 +90,7 @@ When it adds a source line, `install.ps1` backs the file up and removes what the
 
 The shared settings allow only read-only git and gh commands. Azure CLI reads (`az ... show`, `list` and so on) are allowed per project, in that project's `.claude/settings.json`, since `az login` covers your whole account and a session in an unrelated repo has no reason to look around in it. The rules that ask before az changes and deny secret-printing az commands stay here, so they apply everywhere, and a project's allows can't override them.
 
-Claude Code's `settings.json` can't include another file, so `install.ps1` makes `~\.claude\settings.json` a symlink to `claude/settings.json`. Symlinks need Developer Mode (Settings > System > For developers) or an elevated run; without either, the file is copied instead and you'll need to re-run after editing it. Settings you change in Claude Code (`/config`, `/model`) land in the repo file, so commit them or revert them. If Claude Code ever replaces the link with a plain file when it saves, the next `install.ps1` run moves that file to a `.bak-` copy, warns, and relinks.
+Claude Code's `settings.json` can't include another file, so `install.ps1` makes `~\.claude\settings.json` a symlink to `claude/settings.json`, and `~\.claude\CLAUDE.md` one to `claude/CLAUDE.md`. Symlinks need Developer Mode (`install-admin.ps1` turns it on) or an elevated run; without either, the file is copied instead and you'll need to re-run after editing it. Settings you change in Claude Code (`/config`, `/model`) land in the repo file, so commit them or revert them. If Claude Code ever replaces the link with a plain file when it saves, the next `install.ps1` run moves that file to a `.bak-` copy, warns, and relinks.
 
 `~\.claude\hooks` is a junction to `claude/hooks/`, so the hook command can say `"$HOME/.claude/hooks/guard_shell.py"` on every PC. It runs with the per-user Python 3.14 from the winget list, by full path (`$HOME/AppData/Local/Programs/Python/Python314/python.exe`), as `python -I`, so nothing in the working folder can stand in for Python or its standard library. When Python moves to a new version, update that path (in both hook commands) and the winget list together. A SessionStart hook checks that Python and the script are there, and prints a warning at the start of every Claude Code session if they aren't. The permission rules overlap the hook on purpose: they still apply if Python or the hook is broken, since the hook lets every call through when it fails.
 
@@ -99,6 +108,8 @@ reg import registry\undo\explorer-start-folder.reg
 - **PATH folders:** add the folder to `path/user.txt` (or `path/machine.txt` if it must be machine-wide)
 - **Modules:** add the module name to `pwsh/modules.txt`
 - **uv tools:** add the package name to `uv/tools.txt` (`uv tool list` shows what's installed)
+- **npm packages:** add the package name to `npm/packages.txt` (`npm ls -g --depth=0` shows what's installed)
+- **Windows settings:** add the value to the `.reg` file in `registry/` it fits (or `registry/admin/` if it's under `HKEY_LOCAL_MACHINE`), and put its Windows default in the matching `registry/undo/` file. Changing the setting in Settings and then reading it with `reg query` shows the value to use. Windows refuses scripted writes to a few values, like the taskbar's Widgets button, so after adding one, run `reg import` on the file once to check it goes in.
 
 ## License
 

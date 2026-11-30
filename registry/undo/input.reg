@@ -1,0 +1,9 @@
+Windows Registry Editor Version 5.00
+
+; Puts the settings in ..\input.reg back to the Windows 11 defaults.
+
+[HKEY_CURRENT_USER\Control Panel\Mouse]
+"MouseSensitivity"="10"
+
+[HKEY_CURRENT_USER\Control Panel\Accessibility\StickyKeys]
+"Flags"="510"

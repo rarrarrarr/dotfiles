@@ -1,0 +1,9 @@
+Windows Registry Editor Version 5.00
+
+; Date and time formats for the current user: 02/05/26 and 09:05:00 PM. They
+; apply the next time you sign in. Picking another region in Settings replaces
+; them. Undo with undo\region.reg (the English (United States) defaults).
+
+[HKEY_CURRENT_USER\Control Panel\International]
+"sShortDate"="MM/dd/yy"
+"sTimeFormat"="hh:mm:ss tt"

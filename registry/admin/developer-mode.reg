@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+; Developer Mode, which lets install.ps1 make ~\.claude's symlinks without admin.
+; Machine-wide, so install-admin.ps1 imports it, elevated. Undo with
+; undo\developer-mode.reg.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock]
+"AllowDevelopmentWithoutDevLicense"=dword:00000001

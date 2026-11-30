@@ -1,0 +1,31 @@
+<#
+.SYNOPSIS
+    Applies the machine-wide settings from the rarrarrarr/dotfiles repo. Needs admin.
+
+.DESCRIPTION
+    install.ps1 does everything that doesn't need admin, and at the end says
+    whether this script still needs running. This one imports the repo's
+    registry\admin\*.reg files, which change HKEY_LOCAL_MACHINE:
+      - developer-mode.reg  Developer Mode, so install.ps1 can make symlinks
+      - long-paths.reg      paths longer than 260 characters
+    Safe to re-run: importing values that are already set changes nothing.
+    Each file has an undo file in registry\undo\, which is never imported.
+
+.EXAMPLE
+    # From an elevated PowerShell, in the clone:
+    powershell -ExecutionPolicy Bypass -File .\install-admin.ps1
+#>
+#Requires -RunAsAdministrator
+$ErrorActionPreference = 'Stop'
+
+$adminRegDir = Join-Path $PSScriptRoot 'registry\admin'
+Write-Host "`n==> Importing machine-wide registry settings from $adminRegDir" -ForegroundColor Cyan
+$files = Get-ChildItem $adminRegDir -Filter *.reg -File -ErrorAction SilentlyContinue
+if (-not $files) { Write-Warning "No .reg files found in $adminRegDir" }
+foreach ($file in $files) {
+    # reg.exe reports success on stderr, which 5.1 turns into an error under 'Stop'.
+    & { $ErrorActionPreference = 'Continue'; reg import $file.FullName 2>&1 | Out-Null }
+    if ($LASTEXITCODE -ne 0) { Write-Warning "reg import of $($file.Name) failed (exit code $LASTEXITCODE)" }
+    else { Write-Host "  Imported $($file.Name)" }
+}
+Write-Host "`n==> Done. Developer Mode and long paths apply to programs started from now on." -ForegroundColor Cyan
