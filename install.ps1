@@ -10,23 +10,25 @@
       1. Check winget is available
       2. Install git and PowerShell 7 (needed before anything else)
       3. Clone the dotfiles repo (or pull if already cloned)
-      4. Install any package from the repo's winget\*.json lists that isn't installed yet
-      5. Add the folders listed in path\user.txt and path\machine.txt to the user and machine PATH
-      6. Install the PowerShell 7 modules listed in pwsh\modules.txt
-      7. Point uv at the repo's uv\uv.toml, and put uv's cache on the repo's drive so uv can hardlink
-      8. Install the uv tools listed in uv\tools.txt and put uv's tool folder on PATH,
-         and the global npm packages listed in npm\packages.txt
-      9. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
-     10. Make ~/.inputrc include the repo's readline\inputrc
-     11. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
-     12. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     13. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
-     14. Make new Windows Terminal tabs start in the folder that holds the repo
-     15. Import any of the repo's registry\*.reg files whose values differ, listing each value
+      4. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
+      5. Install any package from the repo's winget\*.json lists that isn't installed yet
+      6. Link mise's global config to the repo's mise\config.toml, and install the Node it names
+      7. Add the folders listed in path\user.txt and path\machine.txt to the user and machine PATH
+         (mise's shims folder among them)
+      8. Install the PowerShell 7 modules listed in pwsh\modules.txt
+      9. Set up uv: point it at the repo's uv\uv.toml, put its cache on the repo's drive so
+         it can hardlink, install the tools listed in uv\tools.txt, and put its tool folder on PATH
+     10. Install the global npm packages listed in npm\packages.txt into mise's default Node
+     11. Make ~/.inputrc include the repo's readline\inputrc
+     12. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
+     13. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     14. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
+     15. Make new Windows Terminal tabs start in the folder that holds the repo
+     16. Import any of the repo's registry\*.reg files whose values differ, listing each value
          it replaces (File Explorer opens to that same folder, plus
          Explorer, taskbar, appearance, input, region and clipboard settings), and check
          whether install-admin.ps1 still needs running for registry\admin\*.reg
-     16. Pin that folder to File Explorer's Quick access
+     17. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -57,6 +59,18 @@ function Update-SessionPath {
                 [Environment]::GetEnvironmentVariable('Path', 'User')
 }
 
+# Runs mise, indenting its output. mise writes UTF-8 (dashes, arrows, progress bars),
+# but 5.1 reads a program's output in the console's code page (often 437), which
+# garbles those, so the console reads UTF-8 while mise runs. It writes progress to
+# stderr, which 5.1 turns into an error under 'Stop', hence 'Continue'.
+function Invoke-Mise {
+    $ErrorActionPreference = 'Continue'
+    $previous = [Console]::OutputEncoding
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+    try { mise @args 2>&1 | ForEach-Object { "  $_" } }
+    finally { [Console]::OutputEncoding = $previous }
+}
+
 function Install-WingetPackage($Id) {
     winget list --id $Id -e --accept-source-agreements *> $null
     if ($LASTEXITCODE -eq 0) {
@@ -65,6 +79,46 @@ function Install-WingetPackage($Id) {
     }
     winget install --id $Id -e --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "winget failed to install $Id (exit code $LASTEXITCODE)" }
+}
+
+# Makes $HomeFile a symlink to $RepoFile, for tools whose config can't include
+# another file. A plain file already there is moved to a .bak- copy with a warning
+# (unless it matches the repo's), since it may hold a change to copy into the repo:
+# a tool that saves by replacing the file turns the link back into a plain file.
+# Symlinks need Developer Mode or an elevated run; without either, the file is
+# copied instead and the two drift until a re-run.
+function Set-RepoLink($HomeFile, $RepoFile) {
+    $item = Get-Item $HomeFile -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType -eq 'SymbolicLink' -and @($item.Target) -contains $RepoFile) {
+        Write-Host "  $HomeFile already points at the repo"
+        return
+    }
+    if ($item) {
+        $same = -not $item.LinkType -and (Get-Content $HomeFile -Raw) -eq (Get-Content $RepoFile -Raw)
+        if ($same) { Remove-Item $HomeFile }
+        else {
+            $backup = "$HomeFile.bak-$(Get-Date -Format yyyyMMddHHmmss)"
+            Move-Item $HomeFile $backup
+            Write-Warning "$HomeFile differed from the repo's, so it was moved to $backup. Copy any change you want to keep into $RepoFile."
+        }
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path $HomeFile) | Out-Null
+    # Windows PowerShell 5.1 can't make a symlink without admin even in Developer Mode; pwsh 7 can.
+    # Its error output goes to stderr, which 5.1 turns into an error under 'Stop'.
+    & {
+        $ErrorActionPreference = 'Continue'
+        pwsh -NoProfile -Command {
+            param($link, $target)
+            New-Item -ItemType SymbolicLink -Path $link -Target $target -ErrorAction Stop | Out-Null
+        } -args $HomeFile, $RepoFile 2>&1 | Out-Null
+    }
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "  $HomeFile now points at $RepoFile"
+    }
+    else {
+        Copy-Item $RepoFile $HomeFile
+        Write-Warning "Couldn't make a symlink, so $RepoFile was copied to $HomeFile. Turn on Developer Mode (run install-admin.ps1 elevated, or Settings > System > For developers), then re-run to link it."
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -96,6 +150,38 @@ else {
     New-Item -ItemType Directory -Force -Path (Split-Path $DotfilesPath) | Out-Null
     git clone $RepoUrl $DotfilesPath
     if ($LASTEXITCODE -ne 0) { throw "git clone of $RepoUrl failed." }
+}
+
+# ---------------------------------------------------------------------------
+# ~/.gitconfig keeps machine-specific values (user.email, credential helpers) and
+# includes the shared settings from the repo. A symlink wouldn't survive
+# `git config --global`, which replaces the file whenever it writes. This runs as
+# soon as the clone exists, since that's all it needs.
+$repoGitConfig = (Join-Path $DotfilesPath 'git\gitconfig') -replace '\\', '/'
+Write-Step "Making ~/.gitconfig include $repoGitConfig"
+$includes = @(git config --global --get-all include.path)
+if ($includes -contains $repoGitConfig) {
+    Write-Host '  ~/.gitconfig already includes it'
+}
+else {
+    git config --global --add include.path $repoGitConfig
+    if ($LASTEXITCODE -ne 0) { throw 'Adding include.path to ~/.gitconfig failed.' }
+    Write-Host '  Added include.path to ~/.gitconfig'
+}
+
+# core.attributesFile is a path to this clone, which differs per machine, so it
+# goes in ~/.gitconfig rather than the shared git\gitconfig.
+$repoGitAttributes = (Join-Path $DotfilesPath 'git\gitattributes') -replace '\\', '/'
+if ((git config --global core.attributesFile) -eq $repoGitAttributes) {
+    Write-Host '  ~/.gitconfig already uses it as core.attributesFile'
+}
+else {
+    git config --global core.attributesFile $repoGitAttributes
+    if ($LASTEXITCODE -ne 0) { throw 'Setting core.attributesFile in ~/.gitconfig failed.' }
+    Write-Host "  Set core.attributesFile to $repoGitAttributes"
+}
+if (-not (git config --global user.email)) {
+    Write-Warning "user.email isn't set. Run: git config --global user.email <your GitHub noreply address>"
 }
 
 # ---------------------------------------------------------------------------
@@ -132,6 +218,30 @@ foreach ($file in $packageFiles) {
 }
 if ($attempted -eq 0) { Write-Host '  Everything in the package lists is already installed' }
 Update-SessionPath
+
+# ---------------------------------------------------------------------------
+# mise (jdx.mise in the winget list) picks the Node version: the one in the
+# nearest .nvmrc, else the global default in the repo's mise\config.toml. Its
+# global config ~\.config\mise\config.toml is a symlink to that file. mise
+# writes through the link (`mise use -g`, `mise settings set` edit the repo file
+# in place, which was checked with mise 2026.11), so commit those changes here.
+#
+# `mise install` installs the versions the config names, without editing it
+# (`mise use -g` would). It runs from $HOME so a project's own versions don't
+# count. It also creates mise's shims folder, which path\user.txt puts on PATH
+# in the next step; the npm step below needs that.
+$repoMiseConfig = Join-Path $DotfilesPath 'mise\config.toml'
+Write-Step "Linking mise's global config to $repoMiseConfig"
+Set-RepoLink (Join-Path $HOME '.config\mise\config.toml') $repoMiseConfig
+if (-not (Get-Command mise -ErrorAction SilentlyContinue)) {
+    Write-Warning "mise isn't on PATH, so Node wasn't installed. Check jdx.mise installed from the winget list, or open a new terminal and re-run."
+}
+else {
+    Push-Location $HOME
+    Invoke-Mise install
+    if ($LASTEXITCODE -ne 0) { Write-Warning "mise install failed (exit code $LASTEXITCODE)" }
+    Pop-Location
+}
 
 # ---------------------------------------------------------------------------
 # Some packages don't put themselves on PATH, so path\user.txt and path\machine.txt
@@ -242,7 +352,8 @@ function Set-UserEnv($Name, $Value) {
     }
 }
 
-Write-Step 'Pointing uv at the repo''s uv\uv.toml'
+$toolList = Join-Path $DotfilesPath 'uv\tools.txt'
+Write-Step "Setting up uv: its config (uv\uv.toml), cache, and the tools in $toolList"
 Set-UserEnv 'UV_CONFIG_FILE' (Join-Path $DotfilesPath 'uv\uv.toml')
 $repoDrive = [IO.Path]::GetPathRoot($DotfilesPath)
 if ($repoDrive -ne [IO.Path]::GetPathRoot($env:LOCALAPPDATA)) {
@@ -252,12 +363,10 @@ $appdataUvConfig = Join-Path $env:APPDATA 'uv\uv.toml'
 if (Test-Path $appdataUvConfig) {
     Write-Warning "uv now ignores $appdataUvConfig. Move any settings you want from it into uv\uv.toml, then delete it."
 }
-# ---------------------------------------------------------------------------
+
 # uv itself comes from the winget list (astral-sh.uv). `uv tool install` puts each
 # tool's executables in uv's tool bin folder (~\.local\bin), and
 # `uv tool update-shell` adds that folder to the user PATH so every shell finds them.
-$toolList = Join-Path $DotfilesPath 'uv\tools.txt'
-Write-Step "Installing uv tools from $toolList"
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Warning "uv isn't on PATH, so uv tools were skipped. Add astral-sh.uv to a winget list, or open a new terminal and re-run."
 }
@@ -289,13 +398,24 @@ else {
 }
 
 # ---------------------------------------------------------------------------
-# Global npm packages go into the active Node version's folder, and nvm-windows
-# gives each version its own, so this installs them for whichever version
-# `nvm use` picked. Re-run after switching to a new one.
+# Global npm packages go into the Node version's own folder, and each version
+# mise installs has its own, so this installs them for the global default in
+# mise\config.toml (it runs from $HOME, where no .nvmrc applies). Re-run after
+# changing that version. A project on another version (from its .nvmrc) doesn't
+# get them; use npx or that project's own dependencies there.
+#
+# `mise reshim` then adds shims for the commands they bring (pnpm.exe...), since
+# mise doesn't notice `npm install -g` on its own.
 $npmList = Join-Path $DotfilesPath 'npm\packages.txt'
+$miseShims = Join-Path $env:LOCALAPPDATA 'mise\shims'
 Write-Step "Installing global npm packages from $npmList"
+$node = Get-Command node -ErrorAction SilentlyContinue
+if ($node -and (Split-Path $node.Source) -ne $miseShims) {
+    Write-Warning "node runs $($node.Source), not mise's shim, so .nvmrc files are ignored. Remove that folder from PATH (an nvm-windows leftover is C:\Program Files\nodejs; uninstall nvm-windows first), then re-run."
+}
+Push-Location $HOME
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-    Write-Warning "npm isn't on PATH, so global npm packages were skipped. Install Node (nvm install lts, then nvm use lts), then re-run."
+    Write-Warning "npm isn't on PATH, so global npm packages were skipped. Check the mise step above installed Node, then open a new terminal and re-run."
 }
 elseif (-not (Test-Path $npmList)) {
     Write-Warning "No npm package list at $npmList"
@@ -316,38 +436,12 @@ else {
         & { $ErrorActionPreference = 'Continue'; npm install -g $p 2>&1 | ForEach-Object { "  $_" } }
         if ($LASTEXITCODE -ne 0) { Write-Warning "npm install -g $p failed (exit code $LASTEXITCODE)" }
     }
+    if (Get-Command mise -ErrorAction SilentlyContinue) {
+        Invoke-Mise reshim
+        if ($LASTEXITCODE -ne 0) { Write-Warning "mise reshim failed (exit code $LASTEXITCODE), so new npm commands may not be on PATH." }
+    }
 }
-
-# ---------------------------------------------------------------------------
-# ~/.gitconfig keeps machine-specific values (user.email, credential helpers) and
-# includes the shared settings from the repo. A symlink wouldn't survive
-# `git config --global`, which replaces the file whenever it writes.
-$repoGitConfig = (Join-Path $DotfilesPath 'git\gitconfig') -replace '\\', '/'
-Write-Step "Making ~/.gitconfig include $repoGitConfig"
-$includes = @(git config --global --get-all include.path)
-if ($includes -contains $repoGitConfig) {
-    Write-Host '  ~/.gitconfig already includes it'
-}
-else {
-    git config --global --add include.path $repoGitConfig
-    if ($LASTEXITCODE -ne 0) { throw 'Adding include.path to ~/.gitconfig failed.' }
-    Write-Host '  Added include.path to ~/.gitconfig'
-}
-
-# core.attributesFile is a path to this clone, which differs per machine, so it
-# goes in ~/.gitconfig rather than the shared git\gitconfig.
-$repoGitAttributes = (Join-Path $DotfilesPath 'git\gitattributes') -replace '\\', '/'
-if ((git config --global core.attributesFile) -eq $repoGitAttributes) {
-    Write-Host '  ~/.gitconfig already uses it as core.attributesFile'
-}
-else {
-    git config --global core.attributesFile $repoGitAttributes
-    if ($LASTEXITCODE -ne 0) { throw 'Setting core.attributesFile in ~/.gitconfig failed.' }
-    Write-Host "  Set core.attributesFile to $repoGitAttributes"
-}
-if (-not (git config --global user.email)) {
-    Write-Warning "user.email isn't set. Run: git config --global user.email <your GitHub noreply address>"
-}
+Pop-Location
 
 # ---------------------------------------------------------------------------
 # ~/.inputrc (read by Git Bash's readline) includes the shared settings from the
@@ -476,8 +570,7 @@ else {
 # ---------------------------------------------------------------------------
 # Claude Code's settings.json has no include mechanism (it merges user, project and
 # managed files, but a file can't pull in another), so ~\.claude\settings.json is
-# a symlink to the repo's file. Symlinks need Developer Mode or an elevated run;
-# without either, the file is copied instead and the two drift until a re-run.
+# a symlink to the repo's file (see Set-RepoLink).
 #
 # ~\.claude\hooks is a junction (no admin needed) to the repo's claude\hooks, so
 # the hook command in settings.json can always say $HOME/.claude/hooks/... wherever
@@ -511,38 +604,7 @@ else {
 
 # ~\.claude\CLAUDE.md (instructions for every project) is linked the same way.
 foreach ($fileName in 'settings.json', 'CLAUDE.md') {
-    $homeFile = Join-Path $claudeDir $fileName
-    $repoFile = Join-Path $repoClaude $fileName
-    $item = Get-Item $homeFile -Force -ErrorAction SilentlyContinue
-    if ($item -and $item.LinkType -eq 'SymbolicLink' -and @($item.Target) -contains $repoFile) {
-        Write-Host "  $homeFile already points at the repo"
-        continue
-    }
-    if ($item) {
-        $same = -not $item.LinkType -and (Get-Content $homeFile -Raw) -eq (Get-Content $repoFile -Raw)
-        if ($same) { Remove-Item $homeFile }
-        else {
-            $backup = "$homeFile.bak-$stamp"
-            Move-Item $homeFile $backup
-            Write-Warning "$homeFile differed from the repo's, so it was moved to $backup. Copy any change you want to keep into $repoFile."
-        }
-    }
-    # Windows PowerShell 5.1 can't make a symlink without admin even in Developer Mode; pwsh 7 can.
-    # Its error output goes to stderr, which 5.1 turns into an error under 'Stop'.
-    & {
-        $ErrorActionPreference = 'Continue'
-        pwsh -NoProfile -Command {
-            param($link, $target)
-            New-Item -ItemType SymbolicLink -Path $link -Target $target -ErrorAction Stop | Out-Null
-        } -args $homeFile, $repoFile 2>&1 | Out-Null
-    }
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "  $homeFile now points at $repoFile"
-    }
-    else {
-        Copy-Item $repoFile $homeFile
-        Write-Warning "Couldn't make a symlink, so $repoFile was copied to $homeFile. Turn on Developer Mode (run install-admin.ps1 elevated, or Settings > System > For developers), then re-run to link it."
-    }
+    Set-RepoLink (Join-Path $claudeDir $fileName) (Join-Path $repoClaude $fileName)
 }
 
 $hookPython = Join-Path $HOME 'AppData\Local\Programs\Python\Python314\python.exe'

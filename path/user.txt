@@ -4,3 +4,8 @@
 
 # winget's mpv (shinchiro.mpv) doesn't add itself to PATH.
 C:\Program Files\MPV Player
+
+# mise's shims (node.exe, npm.exe, pnpm.exe...): each one asks mise which version
+# the current folder wants (.nvmrc, else mise\config.toml) and runs that. On PATH,
+# they work for every program, not just shells that ran `mise activate`.
+%LOCALAPPDATA%\mise\shims

@@ -1,0 +1,9 @@
+# mise's global config: the tool versions to use when a project doesn't pick one.
+# mise is used here only to switch versions; projects don't need a mise.toml.
+
+[tools]
+node = "24"
+
+[settings]
+# Read a project's .nvmrc (and .node-version), so mise picks that project's Node.
+idiomatic_version_file_enable_tools = ["node"]

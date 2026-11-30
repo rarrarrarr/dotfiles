@@ -256,6 +256,9 @@
 					"PackageIdentifier" : "astral-sh.uv"
 				},
 				{
+					"PackageIdentifier" : "jdx.mise"
+				},
+				{
 					"PackageIdentifier" : "Obsidian.Obsidian"
 				},
 				{

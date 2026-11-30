@@ -1,6 +1,8 @@
 # npm packages that install.ps1 installs globally (npm install -g), one per line.
 # A version is allowed (pnpm@12). Blank lines and # comments are ignored.
 #
-# Node comes from nvm-windows, and each Node version has its own global packages:
-# after `nvm install` / `nvm use` of a new version, re-run install.ps1 to get these.
+# Node comes from mise, and each Node version has its own global packages. These go
+# into the global default version in mise\config.toml: after changing it, re-run
+# install.ps1 to get them there too. A project whose .nvmrc picks another version
+# won't have them.
 pnpm

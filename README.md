@@ -22,21 +22,24 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`path/user.txt`](path/user.txt), [`path/machine.txt`](path/machine.txt) | Folders to add to the user and machine PATH (one per line), for packages that don't add themselves. Entries are only ever added, never removed. The machine list needs `install.ps1` run as administrator. |
 | [`pwsh/modules.txt`](pwsh/modules.txt) | PowerShell Gallery modules to install (one per line). |
 | [`uv/tools.txt`](uv/tools.txt) | Python CLI tools to install with `uv tool install` (one per line). uv itself comes from the winget list. |
-| [`npm/packages.txt`](npm/packages.txt) | npm packages to install globally (one per line), like pnpm. With nvm-windows each Node version has its own, so re-run `install.ps1` after switching to a new version. |
+| [`mise/config.toml`](mise/config.toml) | mise's global config. mise is used only as a Node version manager: this sets Node 24 as the default and makes mise read each project's `.nvmrc`. `~\.config\mise\config.toml` is a symlink to it. See [Node versions](#node-versions-mise). |
+| [`npm/packages.txt`](npm/packages.txt) | npm packages to install globally (one per line), like pnpm. Each Node version has its own, and these go into the default version in `mise/config.toml`, so re-run `install.ps1` after changing it. |
 | [`uv/uv.toml`](uv/uv.toml) | Shared uv settings. The user environment variable `UV_CONFIG_FILE` points uv at it, so edits apply right away. The cache path is per machine, so it isn't in here: `UV_CACHE_DIR` sets it. |
 | [`winget/winget-packages.json`](winget/winget-packages.json) | Package lists in `winget export` format. `install.ps1` installs any listed package that's missing. |
 
 ## Set up a fresh machine
 
-In Windows PowerShell (the one that ships with Windows):
+First, turn on Developer Mode by hand: Settings > System > For developers > Developer Mode (it asks for admin). `install.ps1` links some files to this repo (`~\.claude\settings.json`, `~\.claude\CLAUDE.md`, mise's global config), and making a symlink without admin needs Developer Mode. Without it, those files are copied instead, and stay copies until you turn it on and re-run. `install-admin.ps1` also turns it on, but it can't run before this repo is cloned, so turning it on by hand first gets everything linked on the first run.
+
+Then, in Windows PowerShell (the one that ships with Windows):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | iex"
 ```
 
-This installs git and PowerShell 7, clones this repo, installs the packages in the winget lists, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, installs the global npm packages in `npm/packages.txt`, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, makes `~/.inputrc` include `readline/inputrc`, makes `~/.bashrc` and `~/.bash_profile` source `bash/bashrc` and `bash/bash_profile`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json`, `~\.claude\CLAUDE.md` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder, and set the Windows settings listed above) if any of their values differ, and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
+This installs git and PowerShell 7, clones this repo, makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`, installs the packages in the winget lists, links mise's global config to `mise/config.toml` and installs the Node version it names, adds the folders in `path/user.txt` and `path/machine.txt` to PATH, installs the modules in `pwsh/modules.txt`, points uv at `uv/uv.toml` and puts uv's cache on the same drive as this repo (for example `X:\.cache\uv`) so uv can hardlink packages into each `.venv` instead of copying them, installs the uv tools in `uv/tools.txt` and adds uv's tool folder (`~\.local\bin`) to your user PATH, installs the global npm packages in `npm/packages.txt`, makes `~/.inputrc` include `readline/inputrc`, makes `~/.bashrc` and `~/.bash_profile` source `bash/bashrc` and `bash/bash_profile`, points PowerShell 7's `$PROFILE` at `pwsh/profile.ps1`, links `~\.claude\settings.json`, `~\.claude\CLAUDE.md` and `~\.claude\hooks` to `claude/` (see [Claude Code settings](#claude-code-settings)), and makes new Windows Terminal tabs start in the folder that holds this repo (for example `X:\projects\github\rarrarrarr`) by setting `profiles.defaults.startingDirectory`, imports the files in `registry/` (which make File Explorer open to that same folder, and set the Windows settings listed above) if any of their values differ, and pins that folder to Explorer's Quick access. An existing profile or Terminal `settings.json` is backed up first.
 
-Last, it checks the admin-only settings in `registry/admin/` and, if any aren't set, says to run this from an elevated PowerShell:
+Last, it checks the admin-only settings in `registry/admin/` and, if any aren't set (long paths and the "Run as different user" policy, on a fresh machine), says to run this from an elevated PowerShell, in the clone:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-admin.ps1
@@ -97,6 +100,14 @@ Claude Code's `settings.json` can't include another file, so `install.ps1` makes
 
 `~\.claude\hooks` is a junction to `claude/hooks/`, so the hook command can say `"$HOME/.claude/hooks/guard_shell.py"` on every PC. It runs with the per-user Python 3.14 from the winget list, by full path (`$HOME/AppData/Local/Programs/Python/Python314/python.exe`), as `python -I`, so nothing in the working folder can stand in for Python or its standard library. When Python moves to a new version, update that path (in both hook commands) and the winget list together. A SessionStart hook checks that Python and the script are there, and prints a warning at the start of every Claude Code session if they aren't. The permission rules overlap the hook on purpose: they still apply if Python or the hook is broken, since the hook lets every call through when it fails.
 
+## Node versions (mise)
+
+[mise](https://mise.jdx.dev) picks the Node version, used here only as a version manager: no project needs a `mise.toml`. `path/user.txt` puts its shims folder (`%LOCALAPPDATA%\mise\shims`) on the user PATH. A shim is a small `node.exe` (and `npm.exe`, `pnpm.exe` and so on) that asks mise which version the current folder wants, then runs that version. Because the shims are on PATH, every program gets the right Node: terminals, VS Code and its extensions, the debugger, and Claude Code's shell tools, none of which run your PowerShell profile.
+
+Which version: the nearest `.nvmrc` (or `.node-version`) going up from the current folder, else the default in `mise/config.toml`. A version that isn't installed yet is downloaded the first time it's needed. A folder with only an `.nvmrc` doesn't ask for `mise trust`.
+
+To change the default, edit `mise/config.toml` (or run `mise use -g node@26`, which edits the same file through the link) and commit it, then re-run `install.ps1` to install it and its global npm packages. `mise ls node` lists the installed versions, `mise current node` shows the one the current folder gets, and `mise config ls` should list `~\.config\mise\config.toml`.
+
 ## Where File Explorer opens
 
 Windows only lets File Explorer open to Home, This PC or Downloads. [`registry/explorer-start-folder.reg`](registry/explorer-start-folder.reg) overrides that for the current user, so Win+E and the taskbar icon open the folder that holds this repo. New tabs (Ctrl+T) still open to Home, so `install.ps1` also pins the folder to Quick access. To undo the override:
@@ -112,6 +123,7 @@ reg import registry\undo\explorer-start-folder.reg
 - **Modules:** add the module name to `pwsh/modules.txt`
 - **uv tools:** add the package name to `uv/tools.txt` (`uv tool list` shows what's installed)
 - **npm packages:** add the package name to `npm/packages.txt` (`npm ls -g --depth=0` shows what's installed)
+- **Default Node version:** change `node` in `mise/config.toml`
 - **Windows settings:** add the value to the `.reg` file in `registry/` it fits (or `registry/admin/` if it's under `HKEY_LOCAL_MACHINE` or `Software\Policies`, which only administrators can write), and put its Windows default in the matching `registry/undo/` file. Changing the setting in Settings and then reading it with `reg query` shows the value to use. Windows refuses scripted writes to a few values, like the taskbar's Widgets button, so after adding one, run `reg import` on the file once to check it goes in. A few settings can't be restored from the registry and have to be set by hand on a new PC: the Widgets button, and the mouse pointer's color and size (Windows builds the pointer images from Settings > Accessibility > Mouse pointer and touch).
 
 ## License
