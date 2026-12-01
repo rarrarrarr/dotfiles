@@ -137,12 +137,19 @@ function Set-RepoLink($HomeFile, $RepoFile) {
 # Microsoft.WinGet.Client module can install it for this user, without admin.
 Write-Step 'Checking for winget'
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Write-Host "  winget isn't installed; installing it with the Microsoft.WinGet.Client module"
+    Write-Host "  winget isn't installed; installing it with the Microsoft.WinGet.Client module (about a minute)"
     # 5.1 may default to TLS 1.0, which the PowerShell Gallery refuses.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
-    Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
-    Repair-WinGetPackageManager -Latest -Force
+    # Its app package installs leave a progress banner at the top of the console for the
+    # rest of the run, which also writes over later output, so progress is hidden here.
+    $previousProgress = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
+    try {
+        Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
+        Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
+        Repair-WinGetPackageManager -Latest -Force
+    }
+    finally { $ProgressPreference = $previousProgress }
     Update-SessionPath
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         throw "winget still isn't available. Install or update 'App Installer' from the Microsoft Store, then re-run this script."
