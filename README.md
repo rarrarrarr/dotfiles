@@ -27,7 +27,7 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`uv/uv.toml`](uv/uv.toml) | Shared uv settings. The user environment variable `UV_CONFIG_FILE` points uv at it, so edits apply right away. The cache path is per machine, so it isn't in here: `UV_CACHE_DIR` sets it. |
 | [`winget/winget-packages.json`](winget/winget-packages.json) | Package lists in `winget export` format. `install.ps1` installs any listed package that's missing. |
 | [`.claude/skills/sandbox-test/`](.claude/skills/sandbox-test/) | The Claude Code skill `/sandbox-test`, which runs `install.ps1` on a fresh Windows in Windows Sandbox, in a console window you can watch, and reports what failed. It needs the `windows-sandbox` MCP server (sandbox-mcp). Its `guest-prep.ps1` turns off Smart App Control inside the sandbox only, since that makes every MSI install wait 2 minutes there. |
-| [`winget/minimal.txt`](winget/minimal.txt) | The packages `install.ps1 -MinimalWinget` installs instead of the whole list: only the ones its later steps need (mise, uv, the hook's Python, Windows Terminal). Each must also be in a JSON list. |
+| [`winget/minimal.txt`](winget/minimal.txt) | The packages `install.ps1 -MinimalWinget` installs instead of the whole list: only the ones its later steps or its linked config need (delta; the .NET 10 SDK, gh, glab and azd, whose tab completion the PowerShell profile loads; mise, uv, the hook's Python, Windows Terminal). Each must also be in a JSON list. |
 
 ## Set up a fresh machine
 

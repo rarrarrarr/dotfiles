@@ -153,12 +153,23 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     # rest of the run, which also writes over later output, so progress is hidden here.
     $previousProgress = $ProgressPreference
     $ProgressPreference = 'SilentlyContinue'
+    # Install-Module writes %APPDATA%\NuGet\nuget.config with no package sources when
+    # there's none. While that file exists, the .NET SDK never writes its default one
+    # (with nuget.org), so every `dotnet restore` fails. Remove it if this made it.
+    $nugetConfig = Join-Path $env:APPDATA 'NuGet\nuget.config'
+    $hadNugetConfig = Test-Path $nugetConfig
     try {
         Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
         Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
         Repair-WinGetPackageManager -Latest -Force
     }
-    finally { $ProgressPreference = $previousProgress }
+    finally {
+        $ProgressPreference = $previousProgress
+        if (-not $hadNugetConfig -and (Test-Path $nugetConfig) -and
+            -not ([xml](Get-Content $nugetConfig -Raw)).configuration.packageSources.add) {
+            Remove-Item $nugetConfig
+        }
+    }
     Update-SessionPath
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         throw "winget still isn't available. Install or update 'App Installer' from the Microsoft Store, then re-run this script."
@@ -446,6 +457,8 @@ if (Test-Path $appdataUvConfig) {
 # uv itself comes from the winget list (astral-sh.uv). `uv tool install` puts each
 # tool's executables in uv's tool bin folder (~\.local\bin), and
 # `uv tool update-shell` adds that folder to the user PATH so every shell finds them.
+# That runs first, and this session's PATH is reloaded, because `uv tool install`
+# warns that the folder isn't on PATH otherwise.
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Warning "uv isn't on PATH, so uv tools were skipped. Add astral-sh.uv to a winget list, or open a new terminal and re-run."
 }
@@ -453,6 +466,10 @@ elseif (-not (Test-Path $toolList)) {
     Write-Warning "No uv tool list at $toolList"
 }
 else {
+    uv tool update-shell
+    if ($LASTEXITCODE -ne 0) { Write-Warning "uv tool update-shell failed; add $(uv tool dir --bin) to PATH yourself." }
+    Update-SessionPath
+
     # `uv tool list` prints "name vX.Y.Z" for each tool, then "- exe" lines for its executables.
     # With no tools yet it prints "No tools installed" to stderr, which 5.1 turns into an
     # error under 'Stop', hence 'Continue'.
@@ -472,10 +489,6 @@ else {
         uv tool install $t
         if ($LASTEXITCODE -ne 0) { Write-Warning "uv tool install $t failed (exit code $LASTEXITCODE)" }
     }
-
-    uv tool update-shell
-    if ($LASTEXITCODE -ne 0) { Write-Warning "uv tool update-shell failed; add $(uv tool dir --bin) to PATH yourself." }
-    Update-SessionPath
 }
 
 # ---------------------------------------------------------------------------

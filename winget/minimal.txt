@@ -1,7 +1,19 @@
 # The winget packages that install.ps1 -MinimalWinget installs: only the ones its
-# later steps need. One package ID per line; blank lines and # comments are ignored.
+# later steps need, or that the config it links (gitconfig, profiles, settings) calls.
+# One package ID per line; blank lines and # comments are ignored.
 # Each must also be in a winget\*.json list, which says what source it comes from.
 # git and PowerShell 7 aren't here: install.ps1 installs them first, in every run.
+
+# git\gitconfig makes delta git's pager and diff filter, so without it every
+# `git diff`, `git log` and `git add -p` fails.
+dandavison.delta
+
+# pwsh\profile.ps1 loads tab completion from each of these when PowerShell 7 starts,
+# and prints an error for any that's missing.
+Microsoft.DotNet.SDK.10
+GitHub.cli
+GLab.GLab
+Microsoft.Azd
 
 # mise installs Node, and its shims run node and the global npm packages.
 jdx.mise
