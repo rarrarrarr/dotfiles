@@ -161,7 +161,18 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     try {
         Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
         Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
-        Repair-WinGetPackageManager -Latest -Force
+        # This downloads winget from GitHub, which sometimes answers with a server error
+        # (500) for a few minutes, so it's tried 3 times before giving up.
+        for ($attempt = 1; ; $attempt++) {
+            try { Repair-WinGetPackageManager -Latest -Force -ErrorAction Stop; break }
+            catch {
+                if ($attempt -ge 3) {
+                    throw "Installing winget failed: $($_.Exception.Message) This is often GitHub, where winget comes from, being briefly unavailable. Wait a few minutes and re-run this script; re-running is safe."
+                }
+                Write-Warning "Installing winget failed ($($_.Exception.Message)); trying again in 30 seconds."
+                Start-Sleep -Seconds 30
+            }
+        }
     }
     finally {
         $ProgressPreference = $previousProgress
