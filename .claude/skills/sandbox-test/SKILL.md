@@ -25,6 +25,11 @@ last section), so a rename breaks those tests:
   Control, without which every MSI package waits about 2 minutes (see its header), and
   prints facts about the guest. It refuses to run outside the sandbox.
 - `guest-watch.ps1`: prints which installers run while install.ps1 runs, with timings.
+- `guest-report.ps1`: after a run, prints `steps.txt`, the transcript without its noise
+  (winget's license lines, download URLs and progress bars, git's and uv's progress, and
+  long runs of indented lines such as per-value registry diffs, cut to their first 3),
+  and one `ok`/`FAIL` line per check that the tools work. It reads only. A full first
+  transcript is about 20 KB, and its summary about 10 KB.
 
 ## Rules
 
@@ -54,7 +59,7 @@ last section), so a rename breaks those tests:
 2. **Start the sandbox:** `sandbox_start` with `network: on`. The default 4 GB of memory
    has been enough. Note the `runDir` it returns.
 
-3. **Prepare the guest.** `sandbox_copy_in` both .ps1 files to `C:\test\` (one file per
+3. **Prepare the guest.** `sandbox_copy_in` the three .ps1 files to `C:\test\` (one file per
    call: copying a folder fails). Then `sandbox_exec`:
    `powershell -ExecutionPolicy Bypass -File C:\test\guest-prep.ps1`.
    Check that `smart-app-control` ends in `0`, and keep the facts for the report.
@@ -97,18 +102,22 @@ last section), so a rename breaks those tests:
    keeps installer logs in
    `%LOCALAPPDATA%\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir`).
 
-6. **Read the result.** Read `C:\test\steps.txt` and `C:\test\run.log` with
-   `sandbox_exec`. Check that the `==> install` line says `exit=0` and the log reached
-   `==> Done`, and collect every `WARNING:` and error. Then check that things work, with
-   PATH reloaded from the registry first (`$env:Path` = machine + user Path):
-   `git`, `pwsh`, `node` (its source should be mise's shims folder), `npm`, each package
-   in `npm/packages.txt`, each tool in `uv/tools.txt`, the hook's Python
-   (`$HOME\AppData\Local\Programs\Python\Python314\python.exe`), and `LinkType` of
-   `~\.claude\settings.json` and `~\.config\mise\config.toml`.
+6. **Read the result** in one `sandbox_exec`:
+   `powershell -ExecutionPolicy Bypass -File C:\test\guest-report.ps1 -LastRun`.
+   Don't read `run.log` whole. Check that the `==> install` line says `exit=0` and the
+   transcript reached `==> Done`, and collect every `WARNING:` and error. The checks
+   reload PATH from the registry, as a new terminal would, and cover `git`, `pwsh`,
+   `node` (from mise's shims), `npm`, `uv`, `mise`, each package in `npm/packages.txt`
+   and `uv/tools.txt`, uv's tool folder on PATH, `UV_CONFIG_FILE`, the hook's Python, and
+   the `~\.claude` and mise config links. Each `FAIL` goes in the report. When the summary
+   hides what caused a failure, read just that part with `-Raw` (the whole transcript,
+   header aside), for example piped to `Select-String -Context 20,5 '<error text>'`.
 
 7. **Run it again.** Type the same line in the same console, with `install-2` in place of
-   `install`, and watch it as in step 5. A second run should change nothing: every step
-   says "already".
+   `install`, and watch it as in step 5. Read it with
+   `guest-report.ps1 -LastRun -NoChecks`, which leaves out run 1 (the same transcript holds
+   both). A second run should change nothing: every step says "already", and no
+   registry file is imported.
 
 8. **Stop the sandbox** with `sandbox_stop`, unless the user wants to look around first.
 
@@ -159,13 +168,13 @@ Then follow the steps above with these changes:
   raw URL, as a person's would, so compare
   `https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1` with the API's
   copy, and wait a few minutes if they differ.
-- **Step 3:** download the two scripts in the guest from the API instead of copying them
+- **Step 3:** download the scripts in the guest from the API instead of copying them
   in, before running `guest-prep.ps1`:
 
   ```powershell
   New-Item -ItemType Directory -Force C:\test | Out-Null
   $base = 'https://api.github.com/repos/rarrarrarr/dotfiles/contents/.claude/skills/sandbox-test'
-  foreach ($f in 'guest-prep.ps1', 'guest-watch.ps1') {
+  foreach ($f in 'guest-prep.ps1', 'guest-watch.ps1', 'guest-report.ps1') {
       Invoke-RestMethod "$base/$f`?ref=main" -Headers @{ Accept = 'application/vnd.github.raw' } -OutFile "C:\test\$f"
   }
   ```
