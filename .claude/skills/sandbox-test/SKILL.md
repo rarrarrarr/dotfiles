@@ -1,7 +1,7 @@
 ---
 name: sandbox-test
 description: Test install.ps1 on a fresh Windows in Windows Sandbox (through the windows-sandbox MCP server), in a console window the user can watch, then report what failed or warned with proposed fixes. Use when the user asks to test install.ps1 on a clean or fresh machine, or types /sandbox-test.
-argument-hint: "[pushed|local] [full] [ids <id,id...>]"
+argument-hint: "[pushed|local] [nonadmin] [full] [ids <id,id...>]"
 ---
 
 # Test install.ps1 in Windows Sandbox
@@ -16,6 +16,9 @@ Arguments, in any order:
 - `full`: install the whole winget list. Without it, the run passes `-MinimalWinget`
   (only the packages in `winget/minimal.txt`), which takes minutes instead of hours.
 - `ids <id,id...>`: more winget package IDs, passed to install.ps1 as `-WingetIds`.
+- `nonadmin`: run install.ps1 without elevation, as a person usually would, instead of
+  as the sandbox's administrator. Read `nonadmin.md` in this folder first: it changes
+  steps 3, 4, 6 and 7. Without `nonadmin`, don't read it.
 
 Files in this folder (`.claude/skills/sandbox-test/` in the repo; sandbox_copy_in needs
 the absolute path). Other repos' tests download them from GitHub by these names (see the
@@ -30,6 +33,7 @@ last section), so a rename breaks those tests:
   long runs of indented lines such as per-value registry diffs, cut to their first 3),
   and one `ok`/`FAIL` line per check that the tools work. It reads only. A full first
   transcript is about 20 KB, and its summary about 10 KB.
+- `nonadmin.md`: the steps' changes for a `nonadmin` run. Not a guest file.
 
 ## Rules
 
@@ -50,9 +54,13 @@ last section), so a rename breaks those tests:
 1. **Check what will be tested.** Run `git status` and `git fetch`.
    - `pushed`: if HEAD isn't origin/main, or the tree has changes, say what won't be
      tested and ask whether to go on. The README command downloads from the `main` URL,
-     which can lag a push by a few minutes: compare
-     `irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1` with
-     `git show origin/main:install.ps1`, and wait if they differ.
+     which can lag a push by a few minutes. Compare hashes, not the files (install.ps1
+     is about 45 KB, so printing it costs about 11k tokens), and wait if they differ:
+
+     ```bash
+     [ "$(curl -fsSL https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | git hash-object --stdin)" = "$(git rev-parse origin/main:install.ps1)" ] && echo same || echo differs
+     ```
+
    - `local`: pack the whole working tree, `.git` included, into a zip in the
      scratchpad (`tar.exe -a -c -f <zip> -C <repo> .`). It's small.
 
@@ -91,11 +99,12 @@ last section), so a rename breaks those tests:
       The command itself isn't wrapped or piped, so its output (winget's progress bars,
       colors) looks exactly as it would to a person.
 
-   Take a screenshot to confirm it started.
-
 5. **Watch it.** `sandbox_exec`
    `powershell -ExecutionPolicy Bypass -File C:\test\guest-watch.ps1 -WindowPid <pid>`
-   with `timeoutSec` 1560. Repeat until it prints that install.ps1 has ended. With
+   with `timeoutSec` 1560. Repeat until it prints that install.ps1 has ended. Its output
+   is how to tell the run started, so don't take a screenshot for that (one costs about
+   1k tokens). If it says install.ps1 ended within seconds of a first run, the line
+   didn't run: read the transcript (step 6) or take a screenshot then. With
    `-MinimalWinget`, a first run took about 3 minutes (2026-11-30), and a second about
    15 seconds. If one
    installer runs for minutes at low CPU, take a screenshot and look for its log (winget
@@ -130,9 +139,10 @@ thin and runs without admin). End with the `runDir`, and what wasn't tested.
 
 Say which of these apply, so they aren't "fixed" for real machines by mistake:
 
-- **Always administrator.** The sandbox user is an administrator, so the run takes the
-  elevated path (symlinks work without Developer Mode, `path/machine.txt` is written).
-  The non-admin path is never tested here.
+- **Administrator unless `nonadmin`.** Without `nonadmin`, the run takes the elevated
+  path (symlinks work without Developer Mode, `path/machine.txt` is written). With it,
+  see `nonadmin.md` for what it does and doesn't reproduce. Either way,
+  `path/machine.txt` lists nothing as of 2026-12-01, so its warning isn't exercised.
 - **Expected warnings:** `user.email` isn't set; with `-MinimalWinget`, the mpv folder in
   `path/user.txt` doesn't exist; the three `registry/admin/` files need
   `install-admin.ps1`.
@@ -165,9 +175,13 @@ Then follow the steps above with these changes:
 
 - **Step 1:** skip the git checks; there's no dotfiles clone, and the run tests `main`.
   One check still applies: the install command downloads install.ps1 from the cached
-  raw URL, as a person's would, so compare
-  `https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1` with the API's
-  copy, and wait a few minutes if they differ.
+  raw URL, as a person's would, so compare its hash with the API copy's, and wait a few
+  minutes if they differ. Compare hashes, not the files: install.ps1 is about 45 KB.
+
+  ```bash
+  [ "$(curl -fsSL https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1 | sha256sum)" = "$(curl -fsSL -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/rarrarrarr/dotfiles/contents/install.ps1?ref=main" | sha256sum)" ] && echo same || echo differs
+  ```
+
 - **Step 3:** download the scripts in the guest from the API instead of copying them
   in, before running `guest-prep.ps1`:
 

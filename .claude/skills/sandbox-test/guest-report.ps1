@@ -27,7 +27,7 @@ param(
     [string]$DotfilesPath = (Join-Path $HOME 'src\dotfiles'),
     # Only the newest install run in the transcript (a second run appends to the same one).
     [switch]$LastRun,
-    # The transcript as it is, without the transcript header.
+    # The whole transcript, without its header (wrapped lines are still joined).
     [switch]$Raw,
     [switch]$NoChecks,
     [int]$KeepIndented = 3
@@ -42,6 +42,32 @@ if (Test-Path $Steps) { Get-Content $Steps } else { "(no $Steps)" }
 if (-not (Test-Path $Log)) { "(no $Log)" }
 else {
     $lines = @(Get-Content $Log)
+
+    # The transcript hard-wraps output at the console's width, so a line that long
+    # continues on the next; so does one a character short, when the wrap fell on a
+    # space, which is dropped. The width is the most common length among lines of 80+
+    # characters, when at least 3 have it (typed commands aren't wrapped, so the
+    # longest line can be longer). A line that starts a step, a warning or a prompt is
+    # never treated as a continuation.
+    $common = $lines | Where-Object { $_.Length -ge 80 } | Group-Object Length |
+        Sort-Object Count -Descending | Select-Object -First 1
+    if ($common -and $common.Count -ge 3) {
+        $width = [int]$common.Name
+        $joined = New-Object System.Collections.Generic.List[string]
+        $carry = ''
+        foreach ($line in $lines) {
+            if ($carry -and $line -match '^(==> |WARNING: |PS [A-Za-z]:\\)') {
+                $joined.Add($carry.TrimEnd())
+                $carry = ''
+            }
+            if ($line.Length -eq $width) { $carry += $line; continue }
+            if ($line.Length -eq $width - 1) { $carry += $line + ' '; continue }
+            $joined.Add(($carry + $line).TrimEnd())
+            $carry = ''
+        }
+        if ($carry) { $joined.Add($carry) }
+        $lines = $joined.ToArray()
+    }
 
     # Skip the transcript header: everything up to the second line of asterisks.
     $stars = 0
@@ -200,8 +226,8 @@ foreach ($path in $links.Keys) {
     if (-not $item) { Write-Check $false $name 'missing'; continue }
     $target = "$(@($item.Target)[0])"
     $ok = $item.LinkType -eq $links[$path] -and $target -like "$DotfilesPath\*"
-    $kind = $(if ($item.LinkType) { $item.LinkType } else { 'a plain file or folder' })
-    Write-Check $ok $name "$kind -> $target"
+    if ($item.LinkType) { Write-Check $ok $name "$($item.LinkType) -> $target" }
+    else { Write-Check $false $name 'a plain file or folder, not a link (a copy, if install.ps1 warned it could not make a symlink)' }
 }
 
 "checks: $script:passed ok, $script:failed failed"
