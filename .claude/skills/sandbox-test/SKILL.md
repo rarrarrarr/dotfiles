@@ -66,8 +66,11 @@ last section), so a rename breaks those tests:
 
 4. **Open a console the user can watch.** `sandbox_launch`
    `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` with `cwd`
-   `C:\Users\WDAGUtilityAccount`, and note its pid. With `sandbox_type` (pid set;
-   `literal: false` and `{ENTER}` for the Enter key), type and run:
+   `C:\Users\WDAGUtilityAccount`, and note its pid. Type each command with `sandbox_type`
+   (pid set) and `literal: true`, then send `{ENTER}` in a separate call with
+   `literal: false`. Never type a command with `literal: false`: that reads it as SendKeys,
+   where `+ ^ % ~ ( ) [ ] { }` are key codes, and these commands contain several of them.
+   Type and run:
    1. `Start-Transcript C:\test\run.log` (so the output can be read back).
    2. The install command:
       - `pushed`: `powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"`,
