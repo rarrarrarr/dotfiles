@@ -12,7 +12,7 @@
       3. Clone the dotfiles repo (or pull if already cloned)
       4. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
       5. Install any package from the repo's winget\*.json lists that isn't installed yet
-         (with -MinimalWinget, only those also in winget\minimal.txt)
+         (with -MinimalWinget, only those also in winget\minimal.txt), plus any -WingetIds
       6. Link mise's global config to the repo's mise\config.toml, and install the Node it names
       7. Add the folders listed in path\user.txt and path\machine.txt to the user and machine PATH
          (mise's shims folder among them)
@@ -42,6 +42,10 @@
 .EXAMPLE
     # Fresh machine, only the winget packages the script itself needs (see winget\minimal.txt):
     powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"
+
+.EXAMPLE
+    # The same, plus what a project needs (several IDs: separate them with commas):
+    .\install.ps1 -MinimalWinget -WingetIds Microsoft.DotNet.SDK.10
 #>
 param(
     # Where the repo lives. Defaults to X:\projects\... if an X: drive exists, else ~\src\dotfiles.
@@ -49,7 +53,12 @@ param(
 
     # In step 5, install only the packages listed in winget\minimal.txt (the ones later
     # steps need), not everything in the winget\*.json lists. Every other step runs as usual.
-    [switch]$MinimalWinget
+    [switch]$MinimalWinget,
+
+    # More winget package IDs to install in step 5, e.g. what a project needs that the
+    # lists don't have yet, or (with -MinimalWinget) that minimal.txt leaves out. An ID
+    # that's in a JSON list comes from that list's source; any other, from winget's.
+    [string[]]$WingetIds = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -242,6 +251,11 @@ if ($MinimalWinget) {
         Where-Object { $_ } |
         ForEach-Object { $minimal[$_] = $false }   # becomes $true once found in a JSON list
 }
+# `powershell -File install.ps1 -WingetIds a,b` passes "a,b" as one string, so split it here.
+$WingetIds = @($WingetIds | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$extra = @{}
+foreach ($id in $WingetIds) { $extra[$id] = $false }   # becomes $true once found in a JSON list
+if ($extra.Count) { Write-Host "  -WingetIds: also $($WingetIds -join ', ')" }
 
 $packageFiles = Get-ChildItem (Join-Path $DotfilesPath 'winget') -Filter *.json -ErrorAction SilentlyContinue
 if (-not $packageFiles) { Write-Warning "No package lists found in $DotfilesPath\winget\" }
@@ -250,9 +264,10 @@ foreach ($file in $packageFiles) {
     foreach ($source in (Get-Content $file.FullName -Raw | ConvertFrom-Json).Sources) {
         foreach ($package in $source.Packages) {
             $id = $package.PackageIdentifier
+            if ($extra.ContainsKey($id)) { $extra[$id] = $true }
             if ($minimal) {
-                if (-not $minimal.ContainsKey($id)) { continue }
-                $minimal[$id] = $true
+                if (-not ($minimal.ContainsKey($id) -or $extra.ContainsKey($id))) { continue }
+                if ($minimal.ContainsKey($id)) { $minimal[$id] = $true }
             }
             if ($installed.ContainsKey($id)) { continue }
             $attempted++
@@ -267,6 +282,15 @@ if ($minimal) {
     foreach ($id in $minimal.Keys) {
         if (-not $minimal[$id]) { Write-Warning "$id is in winget\minimal.txt but in no winget\*.json list, so it wasn't installed. Add it to a JSON list." }
     }
+}
+# -WingetIds that no JSON list has come from winget's own source.
+foreach ($id in $WingetIds) {
+    if ($extra[$id] -or $installed.ContainsKey($id)) { continue }
+    $attempted++
+    Write-Host "  Installing $id (from -WingetIds; it's in no winget\*.json list)"
+    winget install --id $id -e --source winget --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) { Write-Warning "$id didn't install (exit code $LASTEXITCODE)" }
+    $installed[$id] = $true
 }
 if ($attempted -eq 0) { Write-Host '  Everything in the package lists is already installed' }
 Update-SessionPath

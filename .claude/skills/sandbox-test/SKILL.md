@@ -1,7 +1,7 @@
 ---
 name: sandbox-test
 description: Test install.ps1 on a fresh Windows in Windows Sandbox (through the windows-sandbox MCP server), in a console window the user can watch, then report what failed or warned with proposed fixes. Use when the user asks to test install.ps1 on a clean or fresh machine, or types /sandbox-test.
-argument-hint: "[pushed|local] [full]"
+argument-hint: "[pushed|local] [full] [ids <id,id...>]"
 ---
 
 # Test install.ps1 in Windows Sandbox
@@ -15,9 +15,11 @@ Arguments, in any order:
 - `local`: test the working tree, uncommitted changes included, copied into the guest.
 - `full`: install the whole winget list. Without it, the run passes `-MinimalWinget`
   (only the packages in `winget/minimal.txt`), which takes minutes instead of hours.
+- `ids <id,id...>`: more winget package IDs, passed to install.ps1 as `-WingetIds`.
 
 Files in this folder (`.claude/skills/sandbox-test/` in the repo; sandbox_copy_in needs
-the absolute path):
+the absolute path). Other repos' tests download them from GitHub by these names (see the
+last section), so a rename breaks those tests:
 
 - `guest-prep.ps1`: run in the guest before anything else. It turns off Smart App
   Control, without which every MSI package waits about 2 minutes (see its header), and
@@ -72,6 +74,7 @@ the absolute path):
         or with `full`, the README's plain `irm ... | iex` command.
       - `local`: `powershell -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\src\dotfiles\install.ps1 -MinimalWinget`
         (leave off `-MinimalWinget` with `full`).
+      - With `ids`, add `-WingetIds <id,id...>` to either.
 
    Take a screenshot to confirm it started.
 
@@ -117,3 +120,38 @@ Say which of these apply, so they aren't "fixed" for real machines by mistake:
   and NativeCommandError wrappers around stderr. Those come from the redirection, not the
   script.
 - **Slow MSI installs** mean `guest-prep.ps1` didn't turn off Smart App Control.
+
+## Testing another repo on top of this one
+
+Another repo can test that it builds and runs on a machine set up by these dotfiles. Its
+own skill points a session in that repo at this file on GitHub:
+`https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/.claude/skills/sandbox-test/SKILL.md`.
+Such a session isn't in a dotfiles clone, so it runs what's pushed, and follows the steps
+above with these changes:
+
+- **Step 1:** skip it. There's no dotfiles clone to check; the run tests `main`.
+- **Step 3:** download the two scripts in the guest instead of copying them in, before
+  running `guest-prep.ps1`:
+
+  ```powershell
+  New-Item -ItemType Directory -Force C:\test | Out-Null
+  $base = 'https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/.claude/skills/sandbox-test'
+  foreach ($f in 'guest-prep.ps1', 'guest-watch.ps1') { Invoke-RestMethod "$base/$f" -OutFile "C:\test\$f" }
+  ```
+
+- **Step 4:** use the `pushed` command, adding `-WingetIds` with the packages the repo
+  needs that `winget/minimal.txt` doesn't have (or use `full`).
+- **Steps 7 and 8:** skip them. Leave the sandbox running and the console open (note its
+  pid), and go on with the repo's own steps in that same console. First type
+  `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`
+  there: install.ps1 ran as a child process, so this console still has the PATH from
+  before it, without git, dotnet or mise's shims. (A person would open a new terminal.)
+  Other variables install.ps1 set, like `UV_CONFIG_FILE`, need the same if the repo uses
+  them.
+- **Report:** say which problems are in the dotfiles (install.ps1 or its lists), and
+  propose those fixes for this repo, not the other one.
+
+How the other repo's code gets into the guest is up to its own skill. The rule against
+signing in to anything applies there too, so a private repo can't be cloned in the guest:
+copy it in, for example as a `git bundle` of committed history, which leaves out the
+ignored files where local secrets live.

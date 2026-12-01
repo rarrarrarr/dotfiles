@@ -55,7 +55,7 @@ To install only the winget packages the script itself needs (listed in `winget/m
 powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"
 ```
 
-A later run without it installs the rest.
+A later run without it installs the rest. To install more packages along with either, such as what a project needs that the lists don't have yet, pass their winget IDs with `-WingetIds` (separated by commas), for example `-MinimalWinget -WingetIds Microsoft.DotNet.SDK.10`.
 
 From an existing clone:
 
