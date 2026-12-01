@@ -47,6 +47,8 @@ Last, it checks the admin-only settings in `registry/admin/` and, if any aren't 
 powershell -ExecutionPolicy Bypass -File .\install-admin.ps1
 ```
 
+Expect a few UAC prompts during the package installs: some installers (such as GitHub CLI, the .NET SDK, Python, and the Visual C++ runtime that uv, delta and mise need) install for all users, so Windows asks for admin even though `install.ps1` itself doesn't. To skip the prompts, run both scripts from one elevated Windows PowerShell (Run as administrator, as your own account, since `install.ps1` sets up the account it runs as): the install command above, then `install-admin.ps1` from the clone. An elevated run can make symlinks without Developer Mode, so the first step isn't needed then, and `install-admin.ps1` turns Developer Mode on for later, non-elevated re-runs.
+
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
 
 To install only the winget packages the script itself needs (listed in `winget/minimal.txt`) rather than the whole list, pass `-MinimalWinget`. Every other step still runs. Piping to `iex` can't pass a parameter, so on a fresh machine use:
