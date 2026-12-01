@@ -678,10 +678,29 @@ if (-not (Test-Path $hookPython)) {
 # output than 5.1's.
 $startDir = Split-Path $DotfilesPath
 Write-Step "Making new Windows Terminal tabs start in $startDir"
-$wtSettingsFiles = @(
-    Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*\LocalState\settings.json" -ErrorAction SilentlyContinue
-    Get-Item "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json" -ErrorAction SilentlyContinue   # unpackaged installs
-)
+function Get-WtSettingsFiles {
+    @(
+        Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*\LocalState\settings.json" -ErrorAction SilentlyContinue
+        Get-Item "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json" -ErrorAction SilentlyContinue   # unpackaged installs
+    )
+}
+$wtSettingsFiles = Get-WtSettingsFiles
+
+# Terminal writes settings.json the first time it starts, so on a fresh machine it's
+# opened once here and closed again. It's never running at this point (if it had
+# ever run, the file would exist), so this can't touch a window this script runs in:
+# only Terminal processes started after the launch are closed.
+if (-not $wtSettingsFiles -and (Get-AppxPackage Microsoft.WindowsTerminal)) {
+    Write-Host '  Opening Windows Terminal once, so it creates its settings.json'
+    $wtBefore = @(Get-Process WindowsTerminal -ErrorAction SilentlyContinue | ForEach-Object Id)
+    Start-Process 'shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App'
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not ($wtSettingsFiles = Get-WtSettingsFiles) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
+    Start-Sleep 2   # let it finish writing the file
+    Get-Process WindowsTerminal -ErrorAction SilentlyContinue |
+        Where-Object { $wtBefore -notcontains $_.Id } |
+        ForEach-Object { [void]$_.CloseMainWindow() }
+}
 if (-not $wtSettingsFiles) {
     Write-Warning "Windows Terminal hasn't created its settings.json yet. Open Windows Terminal once, then re-run."
 }

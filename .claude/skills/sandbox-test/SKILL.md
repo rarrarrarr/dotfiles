@@ -1,0 +1,119 @@
+---
+name: sandbox-test
+description: Test install.ps1 on a fresh Windows in Windows Sandbox (through the windows-sandbox MCP server), in a console window the user can watch, then report what failed or warned with proposed fixes. Use when the user asks to test install.ps1 on a clean or fresh machine, or types /sandbox-test.
+argument-hint: "[pushed|local] [full]"
+---
+
+# Test install.ps1 in Windows Sandbox
+
+Runs install.ps1 the way a person on a fresh PC would, in a visible PowerShell window in
+a disposable Windows Sandbox. Then reports each failure or warning, with a proposed fix.
+
+Arguments, in any order:
+
+- `pushed` (default): test what's on GitHub, by typing the README's fresh-machine command.
+- `local`: test the working tree, uncommitted changes included, copied into the guest.
+- `full`: install the whole winget list. Without it, the run passes `-MinimalWinget`
+  (only the packages in `winget/minimal.txt`), which takes minutes instead of hours.
+
+Files in this folder (`.claude/skills/sandbox-test/` in the repo; sandbox_copy_in needs
+the absolute path):
+
+- `guest-prep.ps1`: run in the guest before anything else. It turns off Smart App
+  Control, without which every MSI package waits about 2 minutes (see its header), and
+  prints facts about the guest. It refuses to run outside the sandbox.
+- `guest-watch.ps1`: prints which installers run while install.ps1 runs, with timings.
+
+## Rules
+
+- Don't edit, commit or push anything until the user has seen the report and agreed to
+  specific fixes.
+- Everything that changes a machine runs in the guest. Never run `guest-prep.ps1` on the
+  host, and never put its Smart App Control change in install.ps1.
+- Don't copy secrets or credentials into the guest, and don't sign in to anything there.
+  The repo is public, so nothing needs auth.
+- The `windows-sandbox` tools are deferred: load them with ToolSearch
+  (`select:mcp__windows-sandbox__sandbox_start,...`). If there are none, stop and say so:
+  sandbox-mcp is registered by hand, per machine, and needs Windows 11 Pro with Sandbox.
+- Keep the user posted with a short line at each stage. They're likely watching the
+  sandbox window.
+
+## Steps
+
+1. **Check what will be tested.** Run `git status` and `git fetch`.
+   - `pushed`: if HEAD isn't origin/main, or the tree has changes, say what won't be
+     tested and ask whether to go on. The README command downloads from the `main` URL,
+     which can lag a push by a few minutes: compare
+     `irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1` with
+     `git show origin/main:install.ps1`, and wait if they differ.
+   - `local`: pack the whole working tree, `.git` included, into a zip in the
+     scratchpad (`tar.exe -a -c -f <zip> -C <repo> .`). It's small.
+
+2. **Start the sandbox:** `sandbox_start` with `network: on`. The default 4 GB of memory
+   has been enough. Note the `runDir` it returns.
+
+3. **Prepare the guest.** `sandbox_copy_in` both .ps1 files to `C:\test\` (one file per
+   call: copying a folder fails). Then `sandbox_exec`:
+   `powershell -ExecutionPolicy Bypass -File C:\test\guest-prep.ps1`.
+   Check that `smart-app-control` ends in `0`, and keep the facts for the report.
+   - `local` only: copy the zip in too, and extract it to `$HOME\src\dotfiles` with
+     `tar.exe -x -f <zip> -C <folder>`. The host clone's origin is SSH, which the guest
+     can't use, so install.ps1's pull would warn for that reason alone. git isn't
+     installed yet, so switch it to HTTPS with a text edit of `.git\config`: replace
+     `git@github.com:` with `https://github.com/`.
+
+4. **Open a console the user can watch.** `sandbox_launch`
+   `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` with `cwd`
+   `C:\Users\WDAGUtilityAccount`, and note its pid. With `sandbox_type` (pid set;
+   `literal: false` and `{ENTER}` for the Enter key), type and run:
+   1. `Start-Transcript C:\test\run.log` (so the output can be read back).
+   2. The install command:
+      - `pushed`: `powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"`,
+        or with `full`, the README's plain `irm ... | iex` command.
+      - `local`: `powershell -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\src\dotfiles\install.ps1 -MinimalWinget`
+        (leave off `-MinimalWinget` with `full`).
+
+   Take a screenshot to confirm it started.
+
+5. **Watch it.** `sandbox_exec`
+   `powershell -ExecutionPolicy Bypass -File C:\test\guest-watch.ps1 -WindowPid <pid>`
+   with `timeoutSec` 1560. Repeat until it prints that install.ps1 has ended. With
+   `-MinimalWinget`, a first run took about 3 minutes (2026-11-30), and a second about
+   15 seconds. If one
+   installer runs for minutes at low CPU, take a screenshot and look for its log (winget
+   keeps installer logs in
+   `%LOCALAPPDATA%\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir`).
+
+6. **Read the result.** Read `C:\test\run.log` with `sandbox_exec`. Check that it reached
+   `==> Done`, and collect every `WARNING:` and error. Then check that things work, with
+   PATH reloaded from the registry first (`$env:Path` = machine + user Path):
+   `git`, `pwsh`, `node` (its source should be mise's shims folder), `npm`, each package
+   in `npm/packages.txt`, each tool in `uv/tools.txt`, the hook's Python
+   (`$HOME\AppData\Local\Programs\Python\Python314\python.exe`), and `LinkType` of
+   `~\.claude\settings.json` and `~\.config\mise\config.toml`.
+
+7. **Run it again.** Type the same install command in the same console, and watch it as
+   in step 5. A second run should change nothing: every step says "already".
+
+8. **Stop the sandbox** with `sandbox_stop`, unless the user wants to look around first.
+
+## Report
+
+Lead with the result: which steps passed, which failed, and how long the run took.
+Then, for each failure or warning: the step, the error text, the likely cause, and a
+proposed fix that follows the Installer rules in the repo's CLAUDE.md (install.ps1 stays
+thin and runs without admin). End with the `runDir`, and what wasn't tested.
+
+Say which of these apply, so they aren't "fixed" for real machines by mistake:
+
+- **Always administrator.** The sandbox user is an administrator, so the run takes the
+  elevated path (symlinks work without Developer Mode, `path/machine.txt` is written).
+  The non-admin path is never tested here.
+- **Expected warnings:** `user.email` isn't set; with `-MinimalWinget`, the mpv folder in
+  `path/user.txt` doesn't exist; the three `registry/admin/` files need
+  `install-admin.ps1`.
+- **No X: drive,** so the clone goes to `~\src\dotfiles`.
+- **Only output read through `sandbox_exec`** (not the visible window) shows garbled UTF-8
+  and NativeCommandError wrappers around stderr. Those come from the redirection, not the
+  script.
+- **Slow MSI installs** mean `guest-prep.ps1` didn't turn off Smart App Control.
