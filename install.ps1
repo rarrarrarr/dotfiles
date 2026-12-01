@@ -7,7 +7,7 @@
     Safe to re-run: each step checks before it changes anything.
 
     Steps:
-      1. Check winget is available
+      1. Check winget is available, and install it for this user if it isn't
       2. Install git and PowerShell 7 (needed before anything else)
       3. Clone the dotfiles repo (or pull if already cloned)
       4. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
@@ -72,12 +72,14 @@ function Invoke-Mise {
 }
 
 function Install-WingetPackage($Id) {
-    winget list --id $Id -e --accept-source-agreements *> $null
+    # --source winget: without it, winget also searches the msstore source, and when
+    # that errors (as on a fresh machine) it calls the ID ambiguous and installs nothing.
+    winget list --id $Id -e --source winget --accept-source-agreements *> $null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "  $Id is already installed"
         return
     }
-    winget install --id $Id -e --accept-package-agreements --accept-source-agreements
+    winget install --id $Id -e --source winget --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "winget failed to install $Id (exit code $LASTEXITCODE)" }
 }
 
@@ -122,9 +124,20 @@ function Set-RepoLink($HomeFile, $RepoFile) {
 }
 
 # ---------------------------------------------------------------------------
+# A fresh Windows can lack winget until the Store updates App Installer. Microsoft's
+# Microsoft.WinGet.Client module can install it for this user, without admin.
 Write-Step 'Checking for winget'
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    throw "winget wasn't found. Install or update 'App Installer' from the Microsoft Store, then re-run this script."
+    Write-Host "  winget isn't installed; installing it with the Microsoft.WinGet.Client module"
+    # 5.1 may default to TLS 1.0, which the PowerShell Gallery refuses.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
+    Install-Module Microsoft.WinGet.Client -Scope CurrentUser -Repository PSGallery -Force
+    Repair-WinGetPackageManager -Latest -Force
+    Update-SessionPath
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "winget still isn't available. Install or update 'App Installer' from the Microsoft Store, then re-run this script."
+    }
 }
 winget --version
 

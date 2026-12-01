@@ -12,6 +12,7 @@
 ## Open
 
 - VS Code user settings aren't managed here yet, and Settings Sync isn't in use. The choice between Settings Sync and keeping the settings in this repo is deferred. Whatever is picked has to work across Windows and macOS, at work and at home; Settings Sync seemed doubtful for that when tried early on. One option not yet tried: Settings Sync with `settingsSync.ignoredSettings` and `settingsSync.ignoredExtensions` for machine-specific entries such as `files.dialog.defaultPath`, which is set by hand for now. Don't add VS Code handling to `install.ps1` unless asked.
+- Claude Code MCP servers aren't managed here yet. The only one so far is `windows-sandbox` (sandbox-mcp), registered by hand at user scope. User-scope servers live in `~/.claude.json`, which also holds machine state, so it can't be linked, and `install.ps1` shouldn't edit it. The likely shape is a list file like `npm/packages.txt`: `install.ps1` runs `claude mcp add -s user` for each server that's missing. Two questions are still open. First, how the servers themselves get installed: sandbox-mcp is a SHA256-checked ZIP, not a winget package, so one option is to skip a server with a warning when it isn't installed. Second, how to mark servers for some machines only: sandbox-mcp needs Windows 11 Pro with Sandbox. claude.ai connectors are per account and need nothing here. Wait for a second server before building this.
 
 ## Testing the Claude hook
 
