@@ -1,6 +1,6 @@
 {
 	"$schema" : "https://aka.ms/winget-packages.schema.2.0.json",
-	"CreationDate" : "2026-11-29T21:17:49.647-00:00",
+	"CreationDate" : "2026-11-30T23:00:03.511-00:00",
 	"Sources" : 
 	[
 		{
@@ -178,6 +178,9 @@
 					"PackageIdentifier" : "Python.Launcher"
 				},
 				{
+					"PackageIdentifier" : "Microsoft.DotNet.SDK.10"
+				},
+				{
 					"PackageIdentifier" : "Microsoft.VCRedist.2012.x86"
 				},
 				{
@@ -256,13 +259,13 @@
 					"PackageIdentifier" : "astral-sh.uv"
 				},
 				{
-					"PackageIdentifier" : "jdx.mise"
-				},
-				{
 					"PackageIdentifier" : "Obsidian.Obsidian"
 				},
 				{
 					"PackageIdentifier" : "dandavison.delta"
+				},
+				{
+					"PackageIdentifier" : "jdx.mise"
 				},
 				{
 					"PackageIdentifier" : "jqlang.jq"
