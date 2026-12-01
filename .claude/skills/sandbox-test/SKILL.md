@@ -72,12 +72,19 @@ last section), so a rename breaks those tests:
    where `+ ^ % ~ ( ) [ ] { }` are key codes, and these commands contain several of them.
    Type and run:
    1. `Start-Transcript C:\test\run.log` (so the output can be read back).
-   2. The install command:
+   2. The install command, as one line between a start time and a result line:
+      `$t = Get-Date; <install command>; "==> install exit=$LASTEXITCODE seconds=$([int]((Get-Date) - $t).TotalSeconds)" | Tee-Object -Append C:\test\steps.txt`
+      where `<install command>` is:
       - `pushed`: `powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"`,
         or with `full`, the README's plain `irm ... | iex` command.
       - `local`: `powershell -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\src\dotfiles\install.ps1 -MinimalWinget`
         (leave off `-MinimalWinget` with `full`).
       - With `ids`, add `-WingetIds <id,id...>` to either.
+
+      The result line gives the exit code and time; a run that throws exits non-zero.
+      It's in the same format as other repos' step results, which share `steps.txt`.
+      The command itself isn't wrapped or piped, so its output (winget's progress bars,
+      colors) looks exactly as it would to a person.
 
    Take a screenshot to confirm it started.
 
@@ -90,7 +97,8 @@ last section), so a rename breaks those tests:
    keeps installer logs in
    `%LOCALAPPDATA%\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir`).
 
-6. **Read the result.** Read `C:\test\run.log` with `sandbox_exec`. Check that it reached
+6. **Read the result.** Read `C:\test\steps.txt` and `C:\test\run.log` with
+   `sandbox_exec`. Check that the `==> install` line says `exit=0` and the log reached
    `==> Done`, and collect every `WARNING:` and error. Then check that things work, with
    PATH reloaded from the registry first (`$env:Path` = machine + user Path):
    `git`, `pwsh`, `node` (its source should be mise's shims folder), `npm`, each package
@@ -98,8 +106,9 @@ last section), so a rename breaks those tests:
    (`$HOME\AppData\Local\Programs\Python\Python314\python.exe`), and `LinkType` of
    `~\.claude\settings.json` and `~\.config\mise\config.toml`.
 
-7. **Run it again.** Type the same install command in the same console, and watch it as
-   in step 5. A second run should change nothing: every step says "already".
+7. **Run it again.** Type the same line in the same console, with `install-2` in place of
+   `install`, and watch it as in step 5. A second run should change nothing: every step
+   says "already".
 
 8. **Stop the sandbox** with `sandbox_stop`, unless the user wants to look around first.
 
@@ -127,19 +136,38 @@ Say which of these apply, so they aren't "fixed" for real machines by mistake:
 ## Testing another repo on top of this one
 
 Another repo can test that it builds and runs on a machine set up by these dotfiles. Its
-own skill points a session in that repo at this file on GitHub:
-`https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/.claude/skills/sandbox-test/SKILL.md`.
-Such a session isn't in a dotfiles clone, so it runs what's pushed, and follows the steps
-above with these changes:
+own skill points a session in that repo at this file on GitHub. Such a session isn't in
+a dotfiles clone, so it runs what's pushed.
 
-- **Step 1:** skip it. There's no dotfiles clone to check; the run tests `main`.
-- **Step 3:** download the two scripts in the guest instead of copying them in, before
-  running `guest-prep.ps1`:
+**Fetch files through GitHub's API, not raw.githubusercontent.com.** The raw URLs are
+cached, and for several minutes after a push they can serve an older copy (seen on
+2026-11-30, when the cached SKILL.md lacked this very section). The API serves `main` as
+it is, and needs no sign-in for this public repo (60 requests an hour per IP address,
+far more than a run uses):
+
+```bash
+curl -fsSL -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/rarrarrarr/dotfiles/contents/.claude/skills/sandbox-test/SKILL.md?ref=main"
+```
+
+(`gh api` with the same path and header works too, for someone over that limit and
+signed in to `gh`.)
+
+Then follow the steps above with these changes:
+
+- **Step 1:** skip the git checks; there's no dotfiles clone, and the run tests `main`.
+  One check still applies: the install command downloads install.ps1 from the cached
+  raw URL, as a person's would, so compare
+  `https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1` with the API's
+  copy, and wait a few minutes if they differ.
+- **Step 3:** download the two scripts in the guest from the API instead of copying them
+  in, before running `guest-prep.ps1`:
 
   ```powershell
   New-Item -ItemType Directory -Force C:\test | Out-Null
-  $base = 'https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/.claude/skills/sandbox-test'
-  foreach ($f in 'guest-prep.ps1', 'guest-watch.ps1') { Invoke-RestMethod "$base/$f" -OutFile "C:\test\$f" }
+  $base = 'https://api.github.com/repos/rarrarrarr/dotfiles/contents/.claude/skills/sandbox-test'
+  foreach ($f in 'guest-prep.ps1', 'guest-watch.ps1') {
+      Invoke-RestMethod "$base/$f`?ref=main" -Headers @{ Accept = 'application/vnd.github.raw' } -OutFile "C:\test\$f"
+  }
   ```
 
 - **Step 4:** use the `pushed` command, adding `-WingetIds` with the packages the repo
