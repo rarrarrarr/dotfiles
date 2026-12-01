@@ -1,0 +1,18 @@
+# The winget packages that install.ps1 -MinimalWinget installs: only the ones its
+# later steps need. One package ID per line; blank lines and # comments are ignored.
+# Each must also be in a winget\*.json list, which says what source it comes from.
+# git and PowerShell 7 aren't here: install.ps1 installs them first, in every run.
+
+# mise installs Node, and its shims run node and the global npm packages.
+jdx.mise
+
+# uv installs the tools in uv\tools.txt.
+astral-sh.uv
+
+# The Claude Code hook in claude\settings.json runs with this Python, by its full
+# path. If the version changes, change it here as well as in the JSON list.
+Python.Python.3.14
+
+# install.ps1 sets where new Windows Terminal tabs start. It comes with Windows 11,
+# but not with every Windows.
+Microsoft.WindowsTerminal

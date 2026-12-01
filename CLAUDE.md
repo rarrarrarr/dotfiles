@@ -20,4 +20,4 @@
 
 ## Python version is hardcoded in the Claude hook
 
-- If a change touches the `Python.Python.3.*` package in `winget/winget-packages.json`, say so LOUDLY to the user: the PreToolUse and SessionStart hook commands in `claude/settings.json` and `$hookPython` in `install.ps1` all use `Python314` in their path and must change to match. Until they do, the hook can't run and lets every call through (only the permission rules still apply).
+- If a change touches the `Python.Python.3.*` package in `winget/winget-packages.json`, say so LOUDLY to the user: the PreToolUse and SessionStart hook commands in `claude/settings.json` and `$hookPython` in `install.ps1` all use `Python314` in their path and must change to match, and `winget/minimal.txt` names the package ID too. Until they do, the hook can't run and lets every call through (only the permission rules still apply).

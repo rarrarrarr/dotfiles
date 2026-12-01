@@ -26,6 +26,7 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`npm/packages.txt`](npm/packages.txt) | npm packages to install globally (one per line), like pnpm. Each Node version has its own, and these go into the default version in `mise/config.toml`, so re-run `install.ps1` after changing it. |
 | [`uv/uv.toml`](uv/uv.toml) | Shared uv settings. The user environment variable `UV_CONFIG_FILE` points uv at it, so edits apply right away. The cache path is per machine, so it isn't in here: `UV_CACHE_DIR` sets it. |
 | [`winget/winget-packages.json`](winget/winget-packages.json) | Package lists in `winget export` format. `install.ps1` installs any listed package that's missing. |
+| [`winget/minimal.txt`](winget/minimal.txt) | The packages `install.ps1 -MinimalWinget` installs instead of the whole list: only the ones its later steps need (mise, uv, the hook's Python, Windows Terminal). Each must also be in a JSON list. |
 
 ## Set up a fresh machine
 
@@ -46,6 +47,14 @@ powershell -ExecutionPolicy Bypass -File .\install-admin.ps1
 ```
 
 The repo is cloned to `X:\projects\github\rarrarrarr\dotfiles` if an `X:` drive exists, otherwise `~\src\dotfiles`. Pass `-DotfilesPath` to choose another location.
+
+To install only the winget packages the script itself needs (listed in `winget/minimal.txt`) rather than the whole list, pass `-MinimalWinget`. Every other step still runs. Piping to `iex` can't pass a parameter, so on a fresh machine use:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"
+```
+
+A later run without it installs the rest.
 
 From an existing clone:
 

@@ -12,6 +12,7 @@
       3. Clone the dotfiles repo (or pull if already cloned)
       4. Make ~/.gitconfig include the repo's git\gitconfig and use its git\gitattributes
       5. Install any package from the repo's winget\*.json lists that isn't installed yet
+         (with -MinimalWinget, only those also in winget\minimal.txt)
       6. Link mise's global config to the repo's mise\config.toml, and install the Node it names
       7. Add the folders listed in path\user.txt and path\machine.txt to the user and machine PATH
          (mise's shims folder among them)
@@ -37,10 +38,18 @@
 .EXAMPLE
     # From an existing clone:
     powershell -ExecutionPolicy Bypass -File .\install.ps1
+
+.EXAMPLE
+    # Fresh machine, only the winget packages the script itself needs (see winget\minimal.txt):
+    powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rarrarrarr/dotfiles/main/install.ps1))) -MinimalWinget"
 #>
 param(
     # Where the repo lives. Defaults to X:\projects\... if an X: drive exists, else ~\src\dotfiles.
-    [string]$DotfilesPath = $(if (Test-Path 'X:\') { 'X:\projects\github\rarrarrarr\dotfiles' } else { Join-Path $HOME 'src\dotfiles' })
+    [string]$DotfilesPath = $(if (Test-Path 'X:\') { 'X:\projects\github\rarrarrarr\dotfiles' } else { Join-Path $HOME 'src\dotfiles' }),
+
+    # In step 5, install only the packages listed in winget\minimal.txt (the ones later
+    # steps need), not everything in the winget\*.json lists. Every other step runs as usual.
+    [switch]$MinimalWinget
 )
 
 $ErrorActionPreference = 'Stop'
@@ -213,6 +222,20 @@ else {
     Write-Warning "Couldn't list installed packages; winget will check each listed package itself."
 }
 
+# With -MinimalWinget, only the IDs in winget\minimal.txt are installed. They're still
+# looked up in the JSON lists, which say what source each comes from.
+$minimal = $null
+if ($MinimalWinget) {
+    $minimalList = Join-Path $DotfilesPath 'winget\minimal.txt'
+    Write-Host "  -MinimalWinget: only the packages in $minimalList"
+    $minimal = @{}
+    # One package ID per line; blank lines and # comments are ignored.
+    Get-Content $minimalList |
+        ForEach-Object { ($_ -replace '#.*$', '').Trim() } |
+        Where-Object { $_ } |
+        ForEach-Object { $minimal[$_] = $false }   # becomes $true once found in a JSON list
+}
+
 $packageFiles = Get-ChildItem (Join-Path $DotfilesPath 'winget') -Filter *.json -ErrorAction SilentlyContinue
 if (-not $packageFiles) { Write-Warning "No package lists found in $DotfilesPath\winget\" }
 $attempted = 0
@@ -220,6 +243,10 @@ foreach ($file in $packageFiles) {
     foreach ($source in (Get-Content $file.FullName -Raw | ConvertFrom-Json).Sources) {
         foreach ($package in $source.Packages) {
             $id = $package.PackageIdentifier
+            if ($minimal) {
+                if (-not $minimal.ContainsKey($id)) { continue }
+                $minimal[$id] = $true
+            }
             if ($installed.ContainsKey($id)) { continue }
             $attempted++
             Write-Host "  Installing $id"
@@ -227,6 +254,11 @@ foreach ($file in $packageFiles) {
             if ($LASTEXITCODE -ne 0) { Write-Warning "$id didn't install (exit code $LASTEXITCODE)" }
             $installed[$id] = $true   # don't retry it if it's in more than one list
         }
+    }
+}
+if ($minimal) {
+    foreach ($id in $minimal.Keys) {
+        if (-not $minimal[$id]) { Write-Warning "$id is in winget\minimal.txt but in no winget\*.json list, so it wasn't installed. Add it to a JSON list." }
     }
 }
 if ($attempted -eq 0) { Write-Host '  Everything in the package lists is already installed' }
@@ -338,8 +370,11 @@ else {
     $modules = Get-Content $moduleList |
         ForEach-Object { ($_ -replace '#.*$', '').Trim() } |
         Where-Object { $_ }
+    # -Repository PSGallery: PowerShell 7.7 also registers Microsoft's artifact registry
+    # and searches it first, which prints a "Not Found" error for every Gallery module.
+    # -ErrorAction Stop makes a real failure end pwsh with a non-zero exit code.
     foreach ($m in $modules) {
-        pwsh -NoProfile -Command "if (Get-Module -ListAvailable '$m') { '  $m is already installed' } else { Install-PSResource '$m' -Scope CurrentUser -TrustRepository; '  installed $m' }"
+        pwsh -NoProfile -Command "if (Get-Module -ListAvailable '$m') { '  $m is already installed' } else { Install-PSResource '$m' -Repository PSGallery -Scope CurrentUser -TrustRepository -ErrorAction Stop; '  installed $m' }"
         if ($LASTEXITCODE -ne 0) { Write-Warning "Installing module $m failed." }
     }
 }
@@ -388,8 +423,10 @@ elseif (-not (Test-Path $toolList)) {
 }
 else {
     # `uv tool list` prints "name vX.Y.Z" for each tool, then "- exe" lines for its executables.
+    # With no tools yet it prints "No tools installed" to stderr, which 5.1 turns into an
+    # error under 'Stop', hence 'Continue'.
     $installedTools = @{}
-    foreach ($line in (uv tool list 2>$null)) {
+    foreach ($line in (& { $ErrorActionPreference = 'Continue'; uv tool list 2>$null })) {
         if ($line -match '^(\S+) v') { $installedTools[$Matches[1]] = $true }
     }
     # One package name per line; blank lines and # comments are ignored.
