@@ -15,7 +15,8 @@
        shows. The last line says how many lines were left out; -Raw prints them all.
     3. Checks, one "ok" or "FAIL" line each, with PATH reloaded from the registry as a
        new terminal would have it: git, pwsh, node (from mise's shims), npm, uv, mise,
-       each package in npm\packages.txt and uv\tools.txt, uv's tool folder on PATH,
+       each package in npm\packages.txt, uv\tools.txt and dotnet\tools.txt, uv's and
+       .NET's tool folders on PATH,
        UV_CONFIG_FILE, the Claude hook's Python, and the links install.ps1 makes.
 
     Reads files only; it changes nothing. The transcript can be read while it's still
@@ -204,6 +205,21 @@ elseif (Get-Command uv -ErrorAction SilentlyContinue) {
     $uvBin = Get-FirstLine { uv tool dir --bin }
     $onPath = @($env:Path -split ';' | Where-Object { $_.TrimEnd('\') -eq $uvBin.TrimEnd('\') }).Count -gt 0
     Write-Check $onPath "uv tool folder on PATH" $uvBin
+}
+
+$dotnetList = Join-Path $DotfilesPath 'dotnet\tools.txt'
+if (-not (Test-Path $dotnetList)) { Write-Check $false '.NET tools' "no $dotnetList" }
+elseif (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    $tools = @{}
+    foreach ($line in (& { $ErrorActionPreference = 'Continue'; dotnet tool list -g 2>$null })) {
+        if ($line -match '^(\S+)\s+(\d\S*)') { $tools[$Matches[1]] = $Matches[2] }
+    }
+    foreach ($t in Get-ListFile $dotnetList) {
+        Write-Check $tools.ContainsKey($t) "dotnet tool $t" $(if ($tools.ContainsKey($t)) { $tools[$t] } else { 'not in dotnet tool list -g' })
+    }
+    $dotnetBin = Join-Path $HOME '.dotnet\tools'
+    $onPath = @($env:Path -split ';' | Where-Object { $_.TrimEnd('\') -eq $dotnetBin }).Count -gt 0
+    Write-Check $onPath ".NET tool folder on PATH" $dotnetBin
 }
 
 $uvConfig = [Environment]::GetEnvironmentVariable('UV_CONFIG_FILE', 'User')

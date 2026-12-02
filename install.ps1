@@ -19,17 +19,18 @@
       8. Install the PowerShell 7 modules listed in pwsh\modules.txt
       9. Set up uv: point it at the repo's uv\uv.toml, put its cache on the repo's drive so
          it can hardlink, install the tools listed in uv\tools.txt, and put its tool folder on PATH
-     10. Install the global npm packages listed in npm\packages.txt into mise's default Node
-     11. Make ~/.inputrc include the repo's readline\inputrc
-     12. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
-     13. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     14. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
-     15. Make new Windows Terminal tabs start in the folder that holds the repo
-     16. Import any of the repo's registry\*.reg files whose values differ, listing each value
+     10. Install the .NET global tools listed in dotnet\tools.txt
+     11. Install the global npm packages listed in npm\packages.txt into mise's default Node
+     12. Make ~/.inputrc include the repo's readline\inputrc
+     13. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
+     14. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     15. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
+     16. Make new Windows Terminal tabs start in the folder that holds the repo
+     17. Import any of the repo's registry\*.reg files whose values differ, listing each value
          it replaces (File Explorer opens to that same folder, plus
          Explorer, taskbar, appearance, input, region and clipboard settings), and check
          whether install-admin.ps1 still needs running for registry\admin\*.reg
-     17. Pin that folder to File Explorer's Quick access
+     18. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -499,6 +500,45 @@ else {
         }
         uv tool install $t
         if ($LASTEXITCODE -ne 0) { Write-Warning "uv tool install $t failed (exit code $LASTEXITCODE)" }
+    }
+}
+
+# ---------------------------------------------------------------------------
+# The .NET SDK comes from the winget list (Microsoft.DotNet.SDK.10). Global tools go
+# in ~\.dotnet\tools, which the SDK adds to the user PATH itself the first time
+# `dotnet` runs, so this only checks that it did.
+$dotnetToolList = Join-Path $DotfilesPath 'dotnet\tools.txt'
+Write-Step "Installing .NET global tools from $dotnetToolList"
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    Write-Warning "dotnet isn't on PATH, so .NET tools were skipped. Add Microsoft.DotNet.SDK.10 to a winget list, or open a new terminal and re-run."
+}
+elseif (-not (Test-Path $dotnetToolList)) {
+    Write-Warning "No .NET tool list at $dotnetToolList"
+}
+else {
+    # `dotnet tool list -g` prints two header lines, then "id version commands" per tool.
+    # The first `dotnet` run also prints a welcome banner to stdout; it doesn't match.
+    $installedDotnetTools = @{}
+    foreach ($line in (& { $ErrorActionPreference = 'Continue'; dotnet tool list -g 2>$null })) {
+        if ($line -match '^(\S+)\s+\d') { $installedDotnetTools[$Matches[1]] = $true }
+    }
+    # One package ID per line; blank lines and # comments are ignored.
+    $dotnetTools = Get-Content $dotnetToolList |
+        ForEach-Object { ($_ -replace '#.*$', '').Trim() } |
+        Where-Object { $_ }
+    foreach ($t in $dotnetTools) {
+        if ($installedDotnetTools.ContainsKey($t)) {   # case-insensitive, like NuGet IDs
+            Write-Host "  $t is already installed"
+            continue
+        }
+        & { $ErrorActionPreference = 'Continue'; dotnet tool install -g $t 2>&1 | ForEach-Object { "  $_" } }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "dotnet tool install -g $t failed (exit code $LASTEXITCODE)" }
+    }
+    $dotnetToolDir = Join-Path $HOME '.dotnet\tools'
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';' |
+        ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') }
+    if ($userPath -notcontains $dotnetToolDir) {
+        Write-Warning "$dotnetToolDir isn't on the user PATH, so .NET tools won't be found. Add it to path\user.txt and re-run."
     }
 }
 

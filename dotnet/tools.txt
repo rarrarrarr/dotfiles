@@ -1,0 +1,8 @@
+# .NET global tools installed by install.ps1 with `dotnet tool install -g`.
+# One package ID per line. Blank lines and anything after # are ignored.
+#
+# Only tools used everywhere go here. A tool a project depends on (dotnet-ef,
+# csharpier) belongs in that repo's .config\dotnet-tools.json, and one used now and
+# then can run without installing: `dnx <tool>`.
+
+csharprepl    # C# REPL (csharprepl)

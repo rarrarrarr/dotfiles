@@ -9,7 +9,8 @@
 dandavison.delta
 
 # pwsh\profile.ps1 loads tab completion from each of these when PowerShell 7 starts,
-# and prints an error for any that's missing.
+# and prints an error for any that's missing. The .NET SDK also installs the tools in
+# dotnet\tools.txt.
 Microsoft.DotNet.SDK.10
 GitHub.cli
 GLab.GLab
