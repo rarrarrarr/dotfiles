@@ -25,7 +25,8 @@
      13. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
      14. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
      15. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
-     16. Make new Windows Terminal tabs start in the folder that holds the repo
+     16. Link Windows Terminal's settings.json to the repo's terminal\settings.json, and set
+         DOTFILES_PARENT, the folder its new tabs start in (the one that holds the repo)
      17. Import any of the repo's registry\*.reg files whose values differ, listing each value
          it replaces (File Explorer opens to that same folder, plus
          Explorer, taskbar, appearance, input, region and clipboard settings), and check
@@ -103,7 +104,7 @@ function Install-WingetPackage($Id) {
 }
 
 # Makes $HomeFile a symlink to $RepoFile, for tools whose config can't include
-# another file. A plain file already there is moved to a .bak- copy with a warning
+# another file. A plain file already there is copied to a .bak- file with a warning
 # (unless it matches the repo's), since it may hold a change to copy into the repo:
 # a tool that saves by replacing the file turns the link back into a plain file.
 # Symlinks need Developer Mode or an elevated run; without either, the file is
@@ -116,29 +117,36 @@ function Set-RepoLink($HomeFile, $RepoFile) {
     }
     if ($item) {
         $same = -not $item.LinkType -and (Get-Content $HomeFile -Raw) -eq (Get-Content $RepoFile -Raw)
-        if ($same) { Remove-Item $HomeFile }
-        else {
+        if (-not $same) {
             $backup = "$HomeFile.bak-$(Get-Date -Format yyyyMMddHHmmss)"
-            Move-Item $HomeFile $backup
-            Write-Warning "$HomeFile differed from the repo's, so it was moved to $backup. Copy any change you want to keep into $RepoFile."
+            Copy-Item $HomeFile $backup
+            Write-Warning "$HomeFile differed from the repo's, so it was copied to $backup before being replaced. Copy any change you want to keep into $RepoFile."
         }
     }
     New-Item -ItemType Directory -Force -Path (Split-Path $HomeFile) | Out-Null
     # Windows PowerShell 5.1 can't make a symlink without admin even in Developer Mode; pwsh 7 can.
     # Its error output goes to stderr, which 5.1 turns into an error under 'Stop'.
-    & {
+    # The link is made under a temporary name, then renamed over $HomeFile in one step,
+    # so the file is never missing: a running Windows Terminal writes a new default
+    # settings.json the moment its own disappears, which would block the link.
+    $linkError = & {
         $ErrorActionPreference = 'Continue'
         pwsh -NoProfile -Command {
             param($link, $target)
-            New-Item -ItemType SymbolicLink -Path $link -Target $target -ErrorAction Stop | Out-Null
-        } -args $HomeFile, $RepoFile 2>&1 | Out-Null
+            $tmp = "$link.tmp-link"
+            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType SymbolicLink -Path $tmp -Target $target -ErrorAction Stop | Out-Null
+            try { [IO.File]::Move($tmp, $link, $true) }
+            catch { Remove-Item $tmp -Force; throw }
+        } -args $HomeFile, $RepoFile 2>&1 | ForEach-Object { "$_" }
     }
     if ($LASTEXITCODE -eq 0) {
         Write-Host "  $HomeFile now points at $RepoFile"
     }
     else {
-        Copy-Item $RepoFile $HomeFile
-        Write-Warning "Couldn't make a symlink, so $RepoFile was copied to $HomeFile. Turn on Developer Mode (run install-admin.ps1 elevated, or Settings > System > For developers), then re-run to link it."
+        Remove-Item $HomeFile -Force -ErrorAction SilentlyContinue   # an old link would be written through
+        Copy-Item $RepoFile $HomeFile -Force
+        Write-Warning "Couldn't make a symlink ($(@($linkError)[0])), so $RepoFile was copied to $HomeFile. If Developer Mode is off, turn it on (run install-admin.ps1 elevated, or Settings > System > For developers), then re-run to link it."
     }
 }
 
@@ -758,64 +766,24 @@ if (-not (Test-Path $hookPython)) {
 }
 
 # ---------------------------------------------------------------------------
-# New Windows Terminal tabs (PowerShell, Git Bash, ...) start in the folder that
-# holds this clone, e.g. X:\projects\github\rarrarrarr. This sets the default for
-# all profiles; a profile with its own startingDirectory keeps it. "Open in
-# Terminal" from Explorer and VS Code's terminal pass their own folder and aren't
-# affected. Edited from pwsh 7, whose JSON cmdlets read comments and write tidier
-# output than 5.1's.
+# Windows Terminal's settings.json is a symlink to the repo's terminal\settings.json,
+# so changes made in Terminal's Settings page land in the repo. New tabs start in
+# %DOTFILES_PARENT% (profiles.defaults.startingDirectory there), a user environment
+# variable set here to the folder that holds this clone, since that differs per
+# machine. "Open in Terminal" from Explorer and VS Code's terminal pass their own
+# folder and aren't affected. Terminal adds entries for the profiles it finds on
+# each machine (Visual Studio, WSL, ...) to the list in that file; commit them.
 $startDir = Split-Path $DotfilesPath
-Write-Step "Making new Windows Terminal tabs start in $startDir"
-function Get-WtSettingsFiles {
-    @(
-        Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal*\LocalState\settings.json" -ErrorAction SilentlyContinue
-        Get-Item "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json" -ErrorAction SilentlyContinue   # unpackaged installs
-    )
-}
-$wtSettingsFiles = Get-WtSettingsFiles
-
-# Terminal writes settings.json the first time it starts, so on a fresh machine it's
-# opened once here and closed again. It's never running at this point (if it had
-# ever run, the file would exist), so this can't touch a window this script runs in:
-# only Terminal processes started after the launch are closed.
-if (-not $wtSettingsFiles -and (Get-AppxPackage Microsoft.WindowsTerminal)) {
-    Write-Host '  Opening Windows Terminal once, so it creates its settings.json'
-    $wtBefore = @(Get-Process WindowsTerminal -ErrorAction SilentlyContinue | ForEach-Object Id)
-    Start-Process 'shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App'
-    $deadline = (Get-Date).AddSeconds(30)
-    while (-not ($wtSettingsFiles = Get-WtSettingsFiles) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
-    Start-Sleep 2   # let it finish writing the file
-    Get-Process WindowsTerminal -ErrorAction SilentlyContinue |
-        Where-Object { $wtBefore -notcontains $_.Id } |
-        ForEach-Object { [void]$_.CloseMainWindow() }
-}
-if (-not $wtSettingsFiles) {
-    Write-Warning "Windows Terminal hasn't created its settings.json yet. Open Windows Terminal once, then re-run."
-}
-foreach ($file in $wtSettingsFiles) {
-    pwsh -NoProfile -Command {
-        param($path, $dir)
-        $settings = Get-Content $path -Raw | ConvertFrom-Json
-        if (-not $settings.profiles.defaults) {
-            $settings.profiles | Add-Member -Force defaults ([pscustomobject]@{})
-        }
-        if ($settings.profiles.defaults.startingDirectory -eq $dir) {
-            "  $path already starts in it"
-        }
-        else {
-            $backup = "$path.bak-$(Get-Date -Format yyyyMMddHHmmss)"
-            Copy-Item $path $backup
-            $settings.profiles.defaults | Add-Member -Force startingDirectory $dir
-            Set-Content $path ($settings | ConvertTo-Json -Depth 100) -Encoding utf8NoBOM
-            "  Set profiles.defaults.startingDirectory in $path (backup: $backup)"
-        }
-        foreach ($p in $settings.profiles.list) {
-            if ($p.startingDirectory -and $p.startingDirectory -ne $dir) {
-                "  Note: profile '$($p.name)' has its own startingDirectory ($($p.startingDirectory)), so it won't use this"
-            }
-        }
-    } -args $file.FullName, $startDir
-    if ($LASTEXITCODE -ne 0) { Write-Warning "Updating $($file.FullName) failed." }
+$repoWtSettings = Join-Path $DotfilesPath 'terminal\settings.json'
+Write-Step "Linking Windows Terminal's settings.json to $repoWtSettings"
+Set-UserEnv 'DOTFILES_PARENT' $startDir
+$wtSettingsDirs = @(
+    Get-AppxPackage Microsoft.WindowsTerminal* | ForEach-Object { "$env:LOCALAPPDATA\Packages\$($_.PackageFamilyName)\LocalState" }
+    Get-Item "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json" -ErrorAction SilentlyContinue | ForEach-Object DirectoryName   # unpackaged installs
+)
+if (-not $wtSettingsDirs) { Write-Warning "Windows Terminal isn't installed, so its settings weren't linked." }
+foreach ($dir in $wtSettingsDirs) {
+    Set-RepoLink (Join-Path $dir 'settings.json') $repoWtSettings
 }
 
 # ---------------------------------------------------------------------------
