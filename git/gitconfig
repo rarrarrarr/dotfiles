@@ -21,3 +21,9 @@
     conflictStyle = zdiff3
 [init]
 	defaultBranch = main
+
+[alias]
+    # One line per commit, with the branch graph and branch/tag names
+    hist = log --oneline --graph --decorate
+    co = checkout
+    st = status

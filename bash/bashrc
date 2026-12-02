@@ -33,3 +33,6 @@ if [ -n "$__npm_bin" ] && [ -f "${__npm_bin%/*}/node_modules/npm/lib/utils/compl
     . "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh"
 fi
 unset __npm_bin
+
+# --- Aliases ----------------------------------------------------------------
+alias gs='git status'
