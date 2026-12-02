@@ -1,0 +1,13 @@
+# Tasks for this repo: `mise run <task>` (or just `mise <task>`) from anywhere in
+# the clone, and `mise tasks` lists them. They run from this folder.
+#
+# Only tasks belong here. mise asks for no `mise trust` for a file that holds only
+# tasks, and Node and other tool versions stay in mise\config.toml (the global config).
+
+[tasks.winget-export]
+description = "Add this PC's winget packages to winget/winget-packages.json"
+run = "pwsh -NoProfile -File winget/export.ps1"
+
+[tasks.winget-prune]
+description = "Like winget-export, and also drop listed packages this PC doesn't have (main PC only)"
+run = "pwsh -NoProfile -File winget/export.ps1 -RemoveUninstalled"

@@ -24,10 +24,11 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | [`pwsh/modules.txt`](pwsh/modules.txt) | PowerShell Gallery modules to install (one per line). |
 | [`uv/tools.txt`](uv/tools.txt) | Python CLI tools to install with `uv tool install` (one per line). uv itself comes from the winget list. |
 | [`dotnet/tools.txt`](dotnet/tools.txt) | .NET global tools to install with `dotnet tool install -g` (one per line), like csharprepl. Only tools used everywhere: a project's own tools go in its `.config/dotnet-tools.json`. The .NET SDK comes from the winget list. |
-| [`mise/config.toml`](mise/config.toml) | mise's global config. mise is used only as a Node version manager: this sets Node 24 as the default and makes mise read each project's `.nvmrc`. `~\.config\mise\config.toml` is a symlink to it. See [Node versions](#node-versions-mise). |
+| [`mise/config.toml`](mise/config.toml) | mise's global config. mise is used as a Node version manager, and as this repo's task runner (see [`mise.toml`](mise.toml)): this sets Node 24 as the default and makes mise read each project's `.nvmrc`. `~\.config\mise\config.toml` is a symlink to it. See [Node versions](#node-versions-mise). |
 | [`npm/packages.txt`](npm/packages.txt) | npm packages to install globally (one per line), like pnpm. Each Node version has its own, and these go into the default version in `mise/config.toml`, so re-run `install.ps1` after changing it. |
 | [`uv/uv.toml`](uv/uv.toml) | Shared uv settings. The user environment variable `UV_CONFIG_FILE` points uv at it, so edits apply right away. The cache path is per machine, so it isn't in here: `UV_CACHE_DIR` sets it. |
-| [`winget/winget-packages.json`](winget/winget-packages.json) | Package lists in `winget export` format. `install.ps1` installs any listed package that's missing. |
+| [`mise.toml`](mise.toml) | This repo's tasks, run with `mise run <task>` (or `mise <task>`) from anywhere in the clone; `mise tasks` lists them. `winget-export` and `winget-prune` run `winget/export.ps1` (see [Updating the lists](#updating-the-lists)). It holds only tasks, so mise asks for no `mise trust`. |
+| [`winget/winget-packages.json`](winget/winget-packages.json) | Package lists in `winget export` format. `install.ps1` installs any listed package that's missing. `winget/export.ps1` adds this PC's packages to it (see [Updating the lists](#updating-the-lists)). |
 | [`.claude/skills/sandbox-test/`](.claude/skills/sandbox-test/) | The Claude Code skill `/sandbox-test`, which runs `install.ps1` on a fresh Windows in Windows Sandbox, in a console window you can watch, and reports what failed. It needs the `windows-sandbox` MCP server (sandbox-mcp). Its `guest-prep.ps1` turns off Smart App Control inside the sandbox only, since that makes every MSI install wait 2 minutes there. |
 | [`winget/minimal.txt`](winget/minimal.txt) | The packages `install.ps1 -MinimalWinget` installs instead of the whole list: only the ones its later steps or its linked config need (delta; the .NET 10 SDK, gh, glab and azd, whose tab completion the PowerShell profile loads; mise, uv, the hook's Python, Windows Terminal). Each must also be in a JSON list. |
 
@@ -116,7 +117,7 @@ Claude Code's `settings.json` can't include another file, so `install.ps1` makes
 
 ## Node versions (mise)
 
-[mise](https://mise.jdx.dev) picks the Node version, used here only as a version manager: no project needs a `mise.toml`. `path/user.txt` puts its shims folder (`%LOCALAPPDATA%\mise\shims`) on the user PATH. A shim is a small `node.exe` (and `npm.exe`, `pnpm.exe` and so on) that asks mise which version the current folder wants, then runs that version. Because the shims are on PATH, every program gets the right Node: terminals, VS Code and its extensions, the debugger, and Claude Code's shell tools, none of which run your PowerShell profile.
+[mise](https://mise.jdx.dev) picks the Node version, used here as a version manager: no project needs a `mise.toml` for that. (This repo's own `mise.toml` only holds tasks.) `path/user.txt` puts its shims folder (`%LOCALAPPDATA%\mise\shims`) on the user PATH. A shim is a small `node.exe` (and `npm.exe`, `pnpm.exe` and so on) that asks mise which version the current folder wants, then runs that version. Because the shims are on PATH, every program gets the right Node: terminals, VS Code and its extensions, the debugger, and Claude Code's shell tools, none of which run your PowerShell profile.
 
 Which version: the nearest `.nvmrc` (or `.node-version`) going up from the current folder, else the default in `mise/config.toml`. A version that isn't installed yet is downloaded the first time it's needed. A folder with only an `.nvmrc` doesn't ask for `mise trust`.
 
@@ -132,7 +133,7 @@ reg import registry\undo\explorer-start-folder.reg
 
 ## Updating the lists
 
-- **Packages:** `winget export -o winget\winget-packages.json`
+- **Packages:** `mise winget-export` (which runs `pwsh -File winget\export.ps1`) adds the packages on this PC that the list doesn't have yet. Unlike `winget export -o winget\winget-packages.json`, which replaces the list with only this PC's packages, it never removes one, and lists the ones this PC doesn't have. On your main PC, the one that has everything the list should hold, run `mise winget-prune` instead (the script's `-RemoveUninstalled`) to also drop those, so uninstalling something there takes it off the list. Don't use it on other PCs: it would drop the packages only the others have. winget occasionally misses an installed app too, so check the diff before committing. It also fixes IDs winget is known to get wrong, listed in `winget/corrections.txt` (for example, winget calls Unity 6 `Unity.Unity.2020`).
 - **PATH folders:** add the folder to `path/user.txt` (or `path/machine.txt` if it must be machine-wide)
 - **Modules:** add the module name to `pwsh/modules.txt`
 - **uv tools:** add the package name to `uv/tools.txt` (`uv tool list` shows what's installed)
