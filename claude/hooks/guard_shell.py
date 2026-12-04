@@ -35,6 +35,10 @@ DENY = [
      r"|list-publishing-(?:credentials|profiles))" + END),
     ("az command that prints a Key Vault secret",
      r"\baz\s+keyvault\s+secret\s+(?:show|download)\b"),
+    # A script may take a token itself (prodictions' scripts/logs.mjs does); the hook only sees
+    # the command Claude types, so this stops one being printed into the conversation.
+    ("az command that prints an access token",
+     r"\baz\s+account\s+get-access-token\b"),
     ("env file (.env, .env.*)",
      r"""(?:^|[\s"'/\\=:])\.env(?:\.[\w.-]+)?(?![\w-])"""),
     ("local.settings.json", r"local\.settings\.json"),

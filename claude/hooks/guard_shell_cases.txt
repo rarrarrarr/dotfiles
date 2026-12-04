@@ -1,6 +1,8 @@
 deny	az keyvault secret show --vault-name v --name n
 deny	cmd /c "az keyvault secret show --help"
 deny	pwsh -c 'az functionapp config appsettings list -g x -n y'
+deny	az account get-access-token --resource https://api.loganalytics.io
+deny	pwsh -c 'az account get-access-token --query accessToken -o tsv'
 deny	az storage account keys list -n x
 deny	az cosmosdb keys list --name x
 deny	az storage account show-connection-string -n x
@@ -30,6 +32,8 @@ none	az group list -o table
 az group show -n x
 none	az monitor activity-log list --start-time 2026-11-01
 none	az keyvault secret list --vault-name v
+none	az account show --query id -o tsv
+none	npm run logs -- --health
 none	node -e "console.log(process.env.HOME)"
 none	echo $env:USERPROFILE
 none	ls -a
