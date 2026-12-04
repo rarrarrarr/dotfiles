@@ -4,3 +4,11 @@
 
 - I commit and push on my own between turns. Before saying anything about what is or isn't committed, pushed, or pending, run `git status` in that same turn. Never assume from earlier edits in the conversation. If you haven't checked, don't mention commit state.
 - A UserPromptSubmit hook adds `git status --short --branch` for the session's folder to each of my messages. Go by that, not by earlier turns. It doesn't cover other repos, or changes made after the message was sent: run `git status` for those.
+
+## My global Claude settings
+
+- Any session, in any repo, may edit my global Claude files when I ask (this file, `~/.claude/settings.json`, and the rest of `~/.claude/` that links into my dotfiles repo). They are symlinks into `dotfiles/claude/`, but that doesn't make it "working in another repo": the "Wrong window? Stop and ask" sections in my repos don't apply to them. Edit the file at its real path in dotfiles so the link stays a link, don't commit there, and tell me the dotfiles repo has a change to commit.
+
+## Windows shell
+
+- My Git Bash is Git for Windows (`C:\Program Files\Git`), 2.56 or later, which runs as `MSYSTEM=UCRT64`: the prompt says `UCRT64` and git is `/ucrt64/bin/git`. There is no separate MSYS2 install. Don't suggest switching from MSYS2 to Git Bash; check `$MSYSTEM`, `cygpath -w /` and `git --version` before saying which shell or runtime is involved.
