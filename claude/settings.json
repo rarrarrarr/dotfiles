@@ -1,55 +1,12 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    },
-    "claude-fable-5-2": {
-      "effortLevel": "medium"
-    }
-  },
+  "cleanupPeriodDays": 1024,
   "env": {
     "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"
   },
-  "agentPushNotifEnabled": true,
-  "cleanupPeriodDays": 1024,
   "attribution": {
     "commit": "",
     "sessionUrl": false
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "test -f \"$HOME/AppData/Local/Programs/Python/Python314/python.exe\" && test -f \"$HOME/.claude/hooks/guard_shell.py\" || echo '{\"systemMessage\": \"WARNING: the guard_shell.py hook cannot run (Python314 python.exe or ~/.claude/hooks/guard_shell.py is missing), so it lets every shell command through; only permission rules apply. Fix the paths in dotfiles claude/settings.json and install.ps1, or re-run install.ps1.\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The guard_shell.py PreToolUse hook cannot run on this PC (its Python or script path is missing). Tell the user about this before anything else.\"}}'"
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "timeout": 5,
-            "command": "out=$(git --no-optional-locks status --short --branch 2>/dev/null | head -n 21); [ -n \"$out\" ] && printf 'git status when this message was sent (from a hook, so newer than anything earlier in the conversation; at most 20 changes shown):\\n%s\\n' \"$out\"; exit 0"
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash|PowerShell|Monitor",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/AppData/Local/Programs/Python/Python314/python.exe\" -I \"$HOME/.claude/hooks/guard_shell.py\""
-          }
-        ]
-      }
-    ]
   },
   "permissions": {
     "allow": [
@@ -59,6 +16,26 @@
       "Bash(git show *)",
       "Bash(gh run list *)",
       "Bash(gh run view *)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(**/.env.*)",
+      "Read(**/local.settings.json)",
+      "Edit(**/local.settings.json)",
+      "Read(~/.azure/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/AppData/Roaming/GitHub CLI/**)",
+      "Bash(az * appsettings list*)",
+      "Bash(az * keys list*)",
+      "Bash(az * list-key*)",
+      "Bash(az * show-connection-string*)",
+      "Bash(az * list-publishing-credentials*)",
+      "Bash(az * list-publishing-profiles*)",
+      "Bash(az keyvault secret show*)",
+      "Bash(az keyvault secret download*)",
+      "Bash(az account get-access-token*)"
     ],
     "ask": [
       "Bash(git commit *)",
@@ -92,26 +69,60 @@
       "Bash(az rest *)",
       "Bash(az login*)",
       "Bash(az logout*)"
-    ],
-    "deny": [
-      "Read(**/.env)",
-      "Edit(**/.env)",
-      "Read(**/.env.*)",
-      "Edit(**/.env.*)",
-      "Read(**/local.settings.json)",
-      "Edit(**/local.settings.json)",
-      "Read(~/.azure/**)",
-      "Read(~/.ssh/**)",
-      "Read(~/AppData/Roaming/GitHub CLI/**)",
-      "Bash(az * appsettings list*)",
-      "Bash(az * keys list*)",
-      "Bash(az * list-key*)",
-      "Bash(az * show-connection-string*)",
-      "Bash(az * list-publishing-credentials*)",
-      "Bash(az * list-publishing-profiles*)",
-      "Bash(az keyvault secret show*)",
-      "Bash(az keyvault secret download*)",
-      "Bash(az account get-access-token*)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"$HOME/AppData/Local/Programs/Python/Python314/python.exe\" && test -f \"$HOME/.claude/hooks/guard_shell.py\" || echo '{\"systemMessage\": \"WARNING: the guard_shell.py hook cannot run (Python314 python.exe or ~/.claude/hooks/guard_shell.py is missing), so it lets every shell command through; only permission rules apply. Fix the paths in dotfiles claude/settings.json and install.ps1, or re-run install.ps1.\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"The guard_shell.py PreToolUse hook cannot run on this PC (its Python or script path is missing). Tell the user about this before anything else.\"}}'"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "out=$(git --no-optional-locks status --short --branch 2>/dev/null | head -n 21); [ -n \"$out\" ] && printf 'git status when this message was sent (from a hook, so newer than anything earlier in the conversation; at most 20 changes shown):\\n%s\\n' \"$out\"; exit 0",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$HOME/AppData/Local/Programs/Python/Python314/python.exe\" -I \"$HOME/.claude/hooks/guard_shell.py\""
+          }
+        ]
+      }
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "android-cli-plugin": {
+      "source": {
+        "source": "github",
+        "repo": "android/android-cli-plugin"
+      }
+    }
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "medium"
+    }
+  },
+  "agentPushNotifEnabled": true,
+  "enabledPlugins": {
+    "android-cli@android-cli-plugin": true
   }
 }
