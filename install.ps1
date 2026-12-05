@@ -19,19 +19,20 @@
       8. Install the PowerShell 7 modules listed in pwsh\modules.txt
       9. Set up uv: point it at the repo's uv\uv.toml, put its cache on the repo's drive so
          it can hardlink, install the tools listed in uv\tools.txt, and put its tool folder on PATH
-     10. Install the .NET global tools listed in dotnet\tools.txt
-     11. Install the global npm packages listed in npm\packages.txt into mise's default Node
-     12. Make ~/.inputrc include the repo's readline\inputrc
-     13. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
-     14. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     15. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
-     16. Link Windows Terminal's settings.json to the repo's terminal\settings.json, and set
+     10. Point JAVA_HOME and ANDROID_HOME at Android Studio's JDK and SDK, if it's installed
+     11. Install the .NET global tools listed in dotnet\tools.txt
+     12. Install the global npm packages listed in npm\packages.txt into mise's default Node
+     13. Make ~/.inputrc include the repo's readline\inputrc
+     14. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
+     15. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     16. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
+     17. Link Windows Terminal's settings.json to the repo's terminal\settings.json, and set
          DOTFILES_PARENT, the folder its new tabs start in (the one that holds the repo)
-     17. Import any of the repo's registry\*.reg files whose values differ, listing each value
+     18. Import any of the repo's registry\*.reg files whose values differ, listing each value
          it replaces (File Explorer opens to that same folder, plus
          Explorer, taskbar, appearance, input, region and clipboard settings), and check
          whether install-admin.ps1 still needs running for registry\admin\*.reg
-     18. Pin that folder to File Explorer's Quick access
+     19. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -457,7 +458,7 @@ function Set-UserEnv($Name, $Value) {
     elseif ($current) { Write-Warning "$Name is already set to $current, so it was left alone. Expected $Value." }
     else {
         [Environment]::SetEnvironmentVariable($Name, $Value, 'User')
-        Set-Item "env:$Name" $Value   # for the uv tool installs below
+        Set-Item "env:$Name" $Value   # for the steps below, such as the uv tool installs
         Write-Host "  Set $Name to $Value"
     }
 }
@@ -509,6 +510,27 @@ else {
         uv tool install $t
         if ($LASTEXITCODE -ne 0) { Write-Warning "uv tool install $t failed (exit code $LASTEXITCODE)" }
     }
+}
+
+# ---------------------------------------------------------------------------
+# Android Studio (Google.AndroidStudio in the winget list) ships a JDK in its jbr
+# folder, and downloads the Android SDK to %LOCALAPPDATA%\Android\Sdk the first time
+# it's opened. Studio finds both without environment variables, but Gradle run from
+# a terminal (`.\gradlew assembleDebug`) doesn't: it needs JAVA_HOME (or java on
+# PATH) to run at all, and ANDROID_HOME to find the SDK in a project Studio never
+# opened, which has no local.properties. JAVA_HOME points at Studio's JDK, so
+# terminal builds use the same Java as Studio's, updated along with it.
+# adb is on PATH from path\user.txt.
+$studioJdk = Join-Path $env:ProgramFiles 'Android\Android Studio\jbr'
+$androidSdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+Write-Step 'Pointing JAVA_HOME and ANDROID_HOME at Android Studio''s JDK and SDK'
+if (-not (Test-Path $studioJdk)) {
+    Write-Host "  Android Studio isn't installed (no $studioJdk), so this was skipped"
+}
+else {
+    Set-UserEnv 'JAVA_HOME' $studioJdk
+    if (Test-Path $androidSdk) { Set-UserEnv 'ANDROID_HOME' $androidSdk }
+    else { Write-Warning "No Android SDK at $androidSdk yet, so ANDROID_HOME wasn't set. Open Android Studio once to download it, then re-run." }
 }
 
 # ---------------------------------------------------------------------------

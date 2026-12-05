@@ -9,3 +9,8 @@ C:\Program Files\MPV Player
 # the current folder wants (.nvmrc, else mise\config.toml) and runs that. On PATH,
 # they work for every program, not just shells that ran `mise activate`.
 %LOCALAPPDATA%\mise\shims
+
+# adb, from the Android SDK that Android Studio (Google.AndroidStudio) downloads the
+# first time it's opened. Not %ANDROID_HOME%\platform-tools: a user PATH entry that
+# uses another user variable may not expand, depending on the order Windows reads them.
+%LOCALAPPDATA%\Android\Sdk\platform-tools
