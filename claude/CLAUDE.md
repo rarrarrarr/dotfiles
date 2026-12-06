@@ -13,6 +13,10 @@
 
 - Always pin actions to a full commit SHA, never a tag or branch, with the version in a comment: `uses: actions/checkout@<40-char sha> # v7.0.1`. This covers every `uses:`, including reusable workflows and actions inside composite actions. Resolve the SHA from the release tag (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`) instead of writing one from memory.
 
+## Android
+
+- New Android apps: scaffold with Jetpack Compose and Material 3 by default (or the platform's equivalent: Wear Compose Material 3, Compose for TV, Glance for widgets, Compose Multiplatform for KMP). Use the Compose BOM and a version catalog, at the latest *stable* versions, looked up rather than written from memory. This is for new projects only; don't migrate existing View-based code unless I ask.
+
 ## Windows shell
 
 - My Git Bash is Git for Windows (`C:\Program Files\Git`), 2.56 or later, which runs as `MSYSTEM=UCRT64`: the prompt says `UCRT64` and git is `/ucrt64/bin/git`. There is no separate MSYS2 install. Don't suggest switching from MSYS2 to Git Bash; check `$MSYSTEM`, `cygpath -w /` and `git --version` before saying which shell or runtime is involved.
