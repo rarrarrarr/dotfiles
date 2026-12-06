@@ -9,6 +9,10 @@
 
 - Any session, in any repo, may edit my global Claude files when I ask (this file, `~/.claude/settings.json`, and the rest of `~/.claude/` that links into my dotfiles repo). They are symlinks into `dotfiles/claude/`, but that doesn't make it "working in another repo": the "Wrong window? Stop and ask" sections in my repos don't apply to them. Edit the file at its real path in dotfiles so the link stays a link, don't commit there, and tell me the dotfiles repo has a change to commit.
 
+## GitHub Actions
+
+- Always pin actions to a full commit SHA, never a tag or branch, with the version in a comment: `uses: actions/checkout@<40-char sha> # v7.0.1`. This covers every `uses:`, including reusable workflows and actions inside composite actions. Resolve the SHA from the release tag (`gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`) instead of writing one from memory.
+
 ## Windows shell
 
 - My Git Bash is Git for Windows (`C:\Program Files\Git`), 2.56 or later, which runs as `MSYSTEM=UCRT64`: the prompt says `UCRT64` and git is `/ucrt64/bin/git`. There is no separate MSYS2 install. Don't suggest switching from MSYS2 to Git Bash; check `$MSYSTEM`, `cygpath -w /` and `git --version` before saying which shell or runtime is involved.
