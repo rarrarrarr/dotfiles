@@ -16,6 +16,7 @@
 ## Android
 
 - New Android apps: scaffold with Jetpack Compose and Material 3 by default (or the platform's equivalent: Wear Compose Material 3, Compose for TV, Glance for widgets, Compose Multiplatform for KMP). Use the Compose BOM and a version catalog, at the latest *stable* versions, looked up rather than written from memory. This is for new projects only; don't migrate existing View-based code unless I ask.
+- New Android apps: unidirectional data flow. Each screen's state lives in a `ViewModel` as a `StateFlow`, collected with `collectAsStateWithLifecycle()`, and events go up as `ViewModel` calls. Repositories expose `Flow`s (DataStore instead of SharedPreferences; Room's and WorkManager's Flow APIs); no polling or `LiveData`. Dependency injection with Hilt, using KSP (not kapt), at the latest stable versions, looked up. Turn R8 on for release builds from the start. New projects only; don't migrate existing code unless I ask.
 
 ## Windows shell
 
