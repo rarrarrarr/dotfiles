@@ -5,8 +5,3 @@
 # winget doesn't record which package installed an app; it matches the names in
 # Installed apps against its catalog. When a catalog entry's ProductCode is wrong,
 # that match falls back to the closest name and picks the wrong package.
-
-# Unity 6's manifests have carried an old ProductCode (6000.6.11f1's says
-# "Unity 6000.6.0f1"), so "Unity 6000.6.11f1" falls back to the 2020 package,
-# whose name is the bare "Unity". Drop this line once winget gets it right.
-Unity.Unity.2020  6000.*  Unity.Unity.6000
