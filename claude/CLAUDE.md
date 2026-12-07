@@ -17,6 +17,8 @@
 
 - New Android apps: scaffold with Jetpack Compose and Material 3 by default (or the platform's equivalent: Wear Compose Material 3, Compose for TV, Glance for widgets, Compose Multiplatform for KMP). Use the Compose BOM and a version catalog, at the latest *stable* versions, looked up rather than written from memory. This is for new projects only; don't migrate existing View-based code unless I ask.
 - New Android apps: unidirectional data flow. Each screen's state lives in a `ViewModel` as a `StateFlow`, collected with `collectAsStateWithLifecycle()`, and events go up as `ViewModel` calls. Repositories expose `Flow`s (DataStore instead of SharedPreferences; Room's and WorkManager's Flow APIs); no polling or `LiveData`. Dependency injection with Hilt, using KSP (not kapt), at the latest stable versions, looked up. Turn R8 on for release builds from the start. New projects only; don't migrate existing code unless I ask.
+- New Android apps: inject a clock and the IO dispatcher from the start, and give each binding a test may replace (player, HTTP client, downloader) its own Hilt module, so tests can swap it with `@UninstallModules` and `@BindValue`.
+- New Android apps that must run before the first unlock (alarms, boot receivers): keep their data in device-protected storage, and keep constructors free of disk reads so Hilt can create them while the phone is locked.
 
 ## Windows shell
 
