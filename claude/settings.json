@@ -87,7 +87,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "out=$(git --no-optional-locks status --short --branch 2>/dev/null | head -n 21); [ -n \"$out\" ] && printf 'git status when this message was sent (from a hook, so newer than anything earlier in the conversation; at most 20 changes shown):\\n%s\\n' \"$out\"; exit 0",
+            "command": "out=$(git --no-optional-locks status --short --branch 2>/dev/null | head -n 21); tags=$(git tag --points-at HEAD 2>/dev/null | tr '\\n' ' '); [ -n \"$out\" ] && printf 'git status when this message was sent (from a hook, so newer than anything earlier in the conversation; at most 20 changes shown):\\n%s\\nlocal tags on HEAD (git status never shows tags): %s\\n' \"$out\" \"${tags:-none}\"; exit 0",
             "timeout": 5
           }
         ]
