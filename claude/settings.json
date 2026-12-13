@@ -105,6 +105,9 @@
       }
     ]
   },
+  "enabledPlugins": {
+    "android-cli@android-cli-plugin": true
+  },
   "extraKnownMarketplaces": {
     "android-cli-plugin": {
       "source": {
@@ -121,8 +124,7 @@
       "effortLevel": "medium"
     }
   },
+  "autoUpdatesChannel": "latest",
   "agentPushNotifEnabled": true,
-  "enabledPlugins": {
-    "android-cli@android-cli-plugin": true
-  }
+  "theme": "auto"
 }
