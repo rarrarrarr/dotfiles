@@ -749,9 +749,10 @@ else {
 #
 # ~\.claude\hooks is a junction (no admin needed) to the repo's claude\hooks, so
 # the hook command in settings.json can always say $HOME/.claude/hooks/... wherever
-# this clone is. That command runs in Git Bash, or PowerShell if Git Bash is
-# missing; both expand "$HOME". It uses the per-user Python 3.14 from the winget
-# list by full path, so a python.exe in the working folder can't run instead.
+# this clone is. That command is POSIX sh, run in Git Bash (install.sh sets up
+# the same links on Linux and macOS). It picks the per-user Python 3.14 from the
+# winget list by full path ($hookPython below), falling back to the Linux and
+# macOS paths, so a python.exe in the working folder can't run instead.
 #
 # If Claude Code ever saves settings by replacing the file (/config, /model), the
 # link becomes a plain file again; the next run backs that file up, warns, and

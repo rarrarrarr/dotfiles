@@ -13,6 +13,7 @@ deny	Get-Content "api\local.settings.json"
 deny	type C:\Users\steph\.azure\msal_token_cache.json
 deny	cat ~/.ssh/id_ed25519
 deny	cat "$APPDATA/GitHub CLI/hosts.yml"
+deny	cat ~/.config/gh/hosts.yml
 deny	ls && cat .env.development.local
 ask	git commit -m "x"
 ask	git push origin main

@@ -5,8 +5,9 @@
 """PreToolUse hook for the Bash, PowerShell and Monitor tools.
 
 All three take tool_input.command. The matcher is in ~/.claude/settings.json,
-which install.ps1 links to dotfiles\claude\settings.json (this folder is
-linked as ~/.claude/hooks the same way).
+which install.ps1 (Windows) or install.sh (Linux, macOS) links to
+dotfiles/claude/settings.json (this folder is linked as ~/.claude/hooks the
+same way). No backslashes in this docstring: Python 3.12+ warns on every run.
 If an MCP server adds a run-a-command tool, add its mcp__<server>__<tool> name
 to the matcher (and check which tool_input field holds the command).
 

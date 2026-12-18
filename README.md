@@ -7,6 +7,9 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | Path | What it is |
 | --- | --- |
 | [`install.ps1`](install.ps1) | Sets up a machine from this repo, without admin. Safe to re-run. |
+| [`install.sh`](install.sh) | The Linux and macOS counterpart, for the Claude Code, git and bash settings and the few packages they need. No sudo, safe to re-run. See [Linux and macOS](#linux-and-macos). |
+| [`install-admin.sh`](install-admin.sh) | Linux (Debian, Ubuntu) only: installs the missing packages in `apt/packages.txt` with sudo. `install.sh` checks them and says when this needs running. |
+| [`apt/packages.txt`](apt/packages.txt), [`brew/packages.txt`](brew/packages.txt) | The packages `install.sh`'s config needs on Linux (apt, installed by `install-admin.sh`) and macOS (Homebrew, installed by `install.sh` itself): delta, and Python for the Claude hook. |
 | [`install-admin.ps1`](install-admin.ps1) | The settings only administrators can write, so it needs an elevated run: imports `registry/admin/`. `install.ps1` checks those settings (reading them needs no admin) and says when this needs running. Like `install.ps1`, it imports a file only if one of its values differs. |
 | [`lib/registry.ps1`](lib/registry.ps1) | The registry check both scripts use: compares a `.reg` file with the registry, and imports it only if something differs, printing each value it replaces. |
 | [`pwsh/profile.ps1`](pwsh/profile.ps1) | PowerShell 7 profile. Tab completion for dotnet, az, git, winget, gh, glab, azd and uv, loaded in the background so the prompt appears right away, and for npm: `npm run <script>` reads the nearest `package.json` itself, so it's instant, and everything else (commands, package names) comes from npm's own completion, about 0.4 s per Tab. |
@@ -72,6 +75,31 @@ Every run installs whatever is in the package lists, modules list, uv and .NET t
 
 For the Windows settings in `registry/`, a run reports each file as "already set" unless one of its values differs. Then it prints each differing value as "was X, repo has Y" before putting the repo's value back. So a run shows you when something else changed a setting, or when you changed one by hand. If the change was yours and you want to keep it, set it again and put the new value in that `.reg` file. Values in `registry/admin/` are only checked, since setting them needs `install-admin.ps1`.
 
+## Linux and macOS
+
+On a Linux or macOS machine (such as a remote host used through VS Code Remote-SSH), clone the repo anywhere and run `install.sh` from the clone:
+
+```sh
+git clone https://github.com/rarrarrarr/dotfiles.git ~/src/dotfiles
+~/src/dotfiles/install.sh
+```
+
+It works out the clone's path from its own location, and, like `install.ps1`:
+
+- on macOS, `brew install`s anything missing from `brew/packages.txt` (Homebrew needs no sudo). On Linux it only checks `apt/packages.txt`, and says to run `install-admin.sh`, which installs them with `sudo apt-get`, then re-run.
+- links `~/.claude/settings.json`, `~/.claude/CLAUDE.md` and `~/.claude/hooks` to `claude/`. Anything else already there is moved to `<name>.bak-<timestamp>` with a warning, so a re-run also repairs a `settings.json` link that Claude Code replaced with a plain file.
+- makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`.
+- makes `~/.bashrc` source `bash/bashrc` on its first line, after backing it up. On macOS the default shell is zsh, which doesn't read it.
+
+It never uses sudo. It warns when the hook still has no Python (`/usr/bin/python3`, or on macOS `/opt/homebrew/bin/python3` or the Xcode command-line tools), and when `delta` is still missing, since `git/gitconfig` makes it git's pager. On a fresh Ubuntu host, that means:
+
+```sh
+~/src/dotfiles/install.sh        # links, and says what's missing
+~/src/dotfiles/install-admin.sh  # sudo apt-get install for apt/packages.txt
+```
+
+`readline/inputrc` and `bash/bash_profile` aren't hooked up there yet: see the TODO at the top of the script.
+
 ## How the profile is linked
 
 `$PROFILE` lists the places this repo might be cloned and dot-sources the profile from the first one that exists:
@@ -113,7 +141,7 @@ The shared settings allow only read-only git and gh commands. Azure CLI reads (`
 
 Claude Code's `settings.json` can't include another file, so `install.ps1` makes `~\.claude\settings.json` a symlink to `claude/settings.json`, and `~\.claude\CLAUDE.md` one to `claude/CLAUDE.md`. Symlinks need Developer Mode (`install-admin.ps1` turns it on) or an elevated run; without either, the file is copied instead and you'll need to re-run after editing it. Settings you change in Claude Code (`/config`, `/model`) land in the repo file, so commit them or revert them. If Claude Code ever replaces the link with a plain file when it saves, the next `install.ps1` run moves that file to a `.bak-` copy, warns, and relinks.
 
-`~\.claude\hooks` is a junction to `claude/hooks/`, so the hook command can say `"$HOME/.claude/hooks/guard_shell.py"` on every PC. It runs with the per-user Python 3.14 from the winget list, by full path (`$HOME/AppData/Local/Programs/Python/Python314/python.exe`), as `python -I`, so nothing in the working folder can stand in for Python or its standard library. When Python moves to a new version, update that path (in both hook commands) and the winget list together. A SessionStart hook checks that Python and the script are there, and prints a warning at the start of every Claude Code session if they aren't. The permission rules overlap the hook on purpose: they still apply if Python or the hook is broken, since the hook lets every call through when it fails.
+`~\.claude\hooks` is a junction to `claude/hooks/`, so the hook command can say `"$HOME/.claude/hooks/guard_shell.py"` on every PC. The command picks its Python by full path: on Windows, the per-user Python 3.14 from the winget list (`$HOME/AppData/Local/Programs/Python/Python314/python.exe`); otherwise `/opt/homebrew/bin/python3` (macOS with Homebrew), then `/usr/bin/python3` (Linux, or Apple's, which needs the Xcode command-line tools). It runs it as `python -I`, so nothing in the working folder can stand in for Python or its standard library. When Python moves to a new version, update that path (in both hook commands, `install.ps1` and `install.sh`) and the winget list together. A SessionStart hook checks that Python and the script are there, and prints a warning at the start of every Claude Code session if they aren't. The permission rules overlap the hook on purpose: they still apply if Python or the hook is broken, since the hook lets every call through when it fails.
 
 ## Node versions (mise)
 

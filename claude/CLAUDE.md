@@ -24,4 +24,5 @@
 
 ## Windows shell
 
+- This section applies only on Windows. On Linux and macOS, skip it: don't check `$MSYSTEM` or `cygpath` there.
 - My Git Bash is Git for Windows (`C:\Program Files\Git`), 2.56 or later, which runs as `MSYSTEM=UCRT64`: the prompt says `UCRT64` and git is `/ucrt64/bin/git`. There is no separate MSYS2 install. Don't suggest switching from MSYS2 to Git Bash; check `$MSYSTEM`, `cygpath -w /` and `git --version` before saying which shell or runtime is involved.

@@ -1,0 +1,11 @@
+# Homebrew formulae for macOS, installed by install.sh (Homebrew needs no sudo).
+# One formula per line; blank lines and # comments are ignored.
+# The Linux equivalents are in apt/packages.txt.
+
+# git/gitconfig makes delta git's pager and diff filter, so without it every
+# `git diff`, `git log` and `git add -p` fails.
+git-delta
+
+# The Claude Code hook in claude/settings.json runs with /opt/homebrew/bin/python3
+# when it's there (Apple's /usr/bin/python3 needs the Xcode command-line tools).
+python

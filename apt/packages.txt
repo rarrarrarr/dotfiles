@@ -1,0 +1,11 @@
+# apt packages for Linux (Debian, Ubuntu), installed by install-admin.sh with sudo.
+# install.sh only checks them and says when install-admin.sh needs running.
+# One package name per line; blank lines and # comments are ignored.
+# The macOS equivalents are in brew/packages.txt.
+
+# git/gitconfig makes delta git's pager and diff filter, so without it every
+# `git diff`, `git log` and `git add -p` fails.
+git-delta
+
+# The Claude Code hook in claude/settings.json runs with /usr/bin/python3.
+python3
