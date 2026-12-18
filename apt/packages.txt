@@ -9,3 +9,13 @@ git-delta
 
 # The Claude Code hook in claude/settings.json runs with /usr/bin/python3.
 python3
+
+# In Ubuntu's own archive from 24.04 on.
+dotnet-sdk-10.0
+
+# From Microsoft's repository, which install-admin.sh adds (packages-microsoft-prod).
+powershell
+
+# From mise's repository, which install-admin.sh adds with extrepo. mise installs
+# Node (the version in mise/config.toml, or a project's .nvmrc), as on Windows.
+mise

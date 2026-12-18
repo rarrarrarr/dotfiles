@@ -1,6 +1,17 @@
 # Shared Git Bash settings. ~/.bashrc sources this file from its first line;
 # anything after that line in ~/.bashrc is machine-specific and runs after this.
 
+# Linux and macOS: put mise's shims on PATH, so node, npm and the global npm
+# commands run the version mise picks (a project's .nvmrc, else mise/config.toml)
+# in every program started from a shell. On Windows path/user.txt does this, and
+# this folder doesn't exist there. Before the interactive check, so `ssh host cmd`
+# gets it too.
+__mise_shims=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims
+if [ -d "$__mise_shims" ]; then
+    case ":$PATH:" in *":$__mise_shims:"*) ;; *) PATH="$__mise_shims:$PATH" ;; esac
+fi
+unset __mise_shims
+
 # Everything below is for interactive shells only.
 case $- in *i*) ;; *) return ;; esac
 
@@ -27,7 +38,8 @@ npm() {
 # (about 0.06s); any version's script works for every version.
 __npm_bin=$(type -P npm)
 if [ -n "$__npm_bin" ] && [ ! -f "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh" ] && type -P mise >/dev/null; then
-    __npm_bin=$(cygpath -u "$(mise which npm 2>/dev/null)" 2>/dev/null)
+    __npm_bin=$(mise which npm 2>/dev/null)
+    type -P cygpath >/dev/null && __npm_bin=$(cygpath -u "$__npm_bin" 2>/dev/null)   # Windows path to Git Bash's
 fi
 if [ -n "$__npm_bin" ] && [ -f "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh" ]; then
     . "${__npm_bin%/*}/node_modules/npm/lib/utils/completion.sh"

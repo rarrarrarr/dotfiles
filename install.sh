@@ -7,11 +7,13 @@
 # Steps:
 #   1. Packages: on macOS, brew install what's missing from brew/packages.txt; on
 #      Linux, check apt/packages.txt and say if install-admin.sh (sudo) needs running
-#   2. Link ~/.claude/settings.json, ~/.claude/CLAUDE.md and ~/.claude/hooks to
+#   2. Link ~/.config/mise/config.toml to mise/config.toml, install the Node it
+#      names, and install the global npm packages in npm/packages.txt
+#   3. Link ~/.claude/settings.json, ~/.claude/CLAUDE.md and ~/.claude/hooks to
 #      the repo's claude/ folder, and warn if the hook's Python is missing
-#   3. Make ~/.gitconfig include git/gitconfig and use git/gitattributes, and
+#   5. Make ~/.gitconfig include git/gitconfig and use git/gitattributes, and
 #      warn if delta (git/gitconfig's pager) is missing
-#   4. Make ~/.bashrc source bash/bashrc on its first line
+#   6. Make ~/.bashrc source bash/bashrc on its first line
 #
 # TODO: readline/inputrc and bash/bash_profile aren't hooked up. inputrc only
 # turns off bracketed paste, a workaround for Git Bash on Windows. bash_profile
@@ -84,7 +86,39 @@ elif command -v dpkg-query >/dev/null 2>&1; then
         echo "  Every package in it is installed"
     fi
 else
-    warn "No Homebrew or apt here, so install delta and Python 3 yourself (see apt/packages.txt)."
+    warn "No Homebrew or apt here, so install the packages in apt/packages.txt yourself."
+fi
+
+# ---------------------------------------------------------------------------
+# mise picks the Node version, as on Windows: a project's .nvmrc, else the default
+# in mise/config.toml, which ~/.config/mise/config.toml links to (mise writes
+# through the link, so `mise use -g` edits the repo file). bash/bashrc puts its
+# shims on PATH. `mise install` runs from $HOME so a project's versions don't count.
+step "Linking mise's global config to $dotfiles/mise/config.toml"
+mkdir -p "$HOME/.config/mise"
+link "$HOME/.config/mise/config.toml" "$dotfiles/mise/config.toml"
+if ! command -v mise >/dev/null 2>&1; then
+    warn "mise isn't installed (Linux: install-admin.sh; macOS: brew/packages.txt), so Node and the npm packages were skipped. Re-run after installing it."
+else
+    (cd "$HOME" && mise install)
+
+    # Global npm packages go into the default Node version's own folder; a project
+    # whose .nvmrc picks another version won't have them. `mise reshim` then adds
+    # shims for the commands they bring, since mise doesn't notice npm install -g.
+    step "Installing global npm packages from npm/packages.txt"
+    for p in $(read_list "$dotfiles/npm/packages.txt"); do
+        case $p in   # pnpm@12 -> pnpm, @scope/pkg@1 -> @scope/pkg
+            @*/*@*) name=@${p#@}; name=${name%@*} ;;
+            @*)     name=$p ;;
+            *)      name=${p%%@*} ;;
+        esac
+        if (cd "$HOME" && mise exec -- npm ls -g --depth=0 "$name" >/dev/null 2>&1); then
+            echo "  $name is already installed"
+        else
+            (cd "$HOME" && mise exec -- npm install -g "$p") || warn "npm install -g $p failed"
+        fi
+    done
+    mise reshim || warn "mise reshim failed, so new npm commands may not be on PATH."
 fi
 
 # ---------------------------------------------------------------------------

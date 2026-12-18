@@ -6,6 +6,9 @@
 # `git diff`, `git log` and `git add -p` fails.
 git-delta
 
+# mise installs Node (the version in mise/config.toml, or a project's .nvmrc).
+mise
+
 # The Claude Code hook in claude/settings.json runs with /opt/homebrew/bin/python3
 # when it's there (Apple's /usr/bin/python3 needs the Xcode command-line tools).
 python
