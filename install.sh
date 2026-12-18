@@ -161,8 +161,11 @@ fi
 
 # ---------------------------------------------------------------------------
 # The .NET SDK comes from apt/packages.txt (dotnet-sdk-10.0) on Linux. Global
-# tools go in ~/.dotnet/tools, which bash/bashrc puts on PATH.
+# tools go in ~/.dotnet/tools, which bash/bashrc puts on PATH in new shells once
+# it exists. It's added here too, or `dotnet tool install` tells you to edit
+# ~/.bash_profile, which bash/bashrc already makes unnecessary.
 step "Installing .NET global tools from dotnet/tools.txt"
+case ":$PATH:" in *":$HOME/.dotnet/tools:"*) ;; *) PATH="$HOME/.dotnet/tools:$PATH" ;; esac
 if ! command -v dotnet >/dev/null 2>&1; then
     warn "dotnet isn't installed (Linux: install-admin.sh), so .NET tools were skipped."
 else
