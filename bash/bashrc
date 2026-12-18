@@ -1,16 +1,23 @@
 # Shared Git Bash settings. ~/.bashrc sources this file from its first line;
 # anything after that line in ~/.bashrc is machine-specific and runs after this.
 
-# Linux and macOS: put mise's shims on PATH, so node, npm and the global npm
-# commands run the version mise picks (a project's .nvmrc, else mise/config.toml)
-# in every program started from a shell. On Windows path/user.txt does this, and
-# this folder doesn't exist there. Before the interactive check, so `ssh host cmd`
-# gets it too.
-__mise_shims=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims
-if [ -d "$__mise_shims" ]; then
-    case ":$PATH:" in *":$__mise_shims:"*) ;; *) PATH="$__mise_shims:$PATH" ;; esac
+# Linux and macOS: put the folders install.sh installs into on PATH, each only if
+# it exists and isn't there yet. On Windows the user PATH has them already
+# (path/user.txt, uv tool update-shell, the .NET SDK), so this is skipped there.
+# Before the interactive check, so `ssh host cmd` gets them too.
+#   ~/.dotnet/tools   .NET global tools (dotnet/tools.txt)
+#   ~/.local/bin      uv and its tools (uv/tools.txt)
+#   mise's shims      node, npm and global npm commands, in the version mise picks
+#                     (a project's .nvmrc, else mise/config.toml); first on PATH
+if [ -z "${MSYSTEM:-}" ]; then
+    for __dir in "$HOME/.dotnet/tools" \
+                 "${XDG_BIN_HOME:-$HOME/.local/bin}" \
+                 "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"; do
+        [ -d "$__dir" ] || continue
+        case ":$PATH:" in *":$__dir:"*) ;; *) PATH="$__dir:$PATH" ;; esac
+    done
+    unset __dir
 fi
-unset __mise_shims
 
 # Everything below is for interactive shells only.
 case $- in *i*) ;; *) return ;; esac

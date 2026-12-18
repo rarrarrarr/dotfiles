@@ -9,6 +9,9 @@ git-delta
 # mise installs Node (the version in mise/config.toml, or a project's .nvmrc).
 mise
 
+# uv installs the tools in uv/tools.txt (on Linux, install.sh installs uv itself).
+uv
+
 # The Claude Code hook in claude/settings.json runs with /opt/homebrew/bin/python3
 # when it's there (Apple's /usr/bin/python3 needs the Xcode command-line tools).
 python

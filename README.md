@@ -7,9 +7,9 @@ My Windows dev setup: a PowerShell 7 profile, shell tab completion, and the list
 | Path | What it is |
 | --- | --- |
 | [`install.ps1`](install.ps1) | Sets up a machine from this repo, without admin. Safe to re-run. |
-| [`install.sh`](install.sh) | The Linux and macOS counterpart, for the Claude Code, git, bash and mise settings, Node and the global npm packages. No sudo, safe to re-run. See [Linux and macOS](#linux-and-macos). |
+| [`install.sh`](install.sh) | The Linux and macOS counterpart, for the Claude Code, git, bash, mise and uv settings, Node, and the global npm, uv and .NET tools. No sudo, safe to re-run. See [Linux and macOS](#linux-and-macos). |
 | [`install-admin.sh`](install-admin.sh) | Linux (Debian, Ubuntu) only: adds Microsoft's apt repository (for PowerShell) and mise's (through extrepo), then installs the missing packages in `apt/packages.txt` with sudo. `install.sh` checks them and says when this needs running. |
-| [`apt/packages.txt`](apt/packages.txt), [`brew/packages.txt`](brew/packages.txt) | Packages for Linux (apt, installed by `install-admin.sh`: delta, Python for the Claude hook, the .NET 10 SDK, PowerShell and mise) and macOS (Homebrew, installed by `install.sh` itself: delta, mise and Python). |
+| [`apt/packages.txt`](apt/packages.txt), [`brew/packages.txt`](brew/packages.txt) | Packages for Linux (apt, installed by `install-admin.sh`: delta, Python for the Claude hook, the .NET 10 SDK, PowerShell and mise) and macOS (Homebrew, installed by `install.sh` itself: delta, mise, uv and Python). |
 | [`install-admin.ps1`](install-admin.ps1) | The settings only administrators can write, so it needs an elevated run: imports `registry/admin/`. `install.ps1` checks those settings (reading them needs no admin) and says when this needs running. Like `install.ps1`, it imports a file only if one of its values differs. |
 | [`lib/registry.ps1`](lib/registry.ps1) | The registry check both scripts use: compares a `.reg` file with the registry, and imports it only if something differs, printing each value it replaces. |
 | [`pwsh/profile.ps1`](pwsh/profile.ps1) | PowerShell 7 profile. Tab completion for dotnet, az, git, winget, gh, glab, azd and uv, loaded in the background so the prompt appears right away, and for npm: `npm run <script>` reads the nearest `package.json` itself, so it's instant, and everything else (commands, package names) comes from npm's own completion, about 0.4 s per Tab. |
@@ -88,6 +88,8 @@ It works out the clone's path from its own location, and, like `install.ps1`:
 
 - on macOS, `brew install`s anything missing from `brew/packages.txt` (Homebrew needs no sudo). On Linux it only checks `apt/packages.txt`, and says to run `install-admin.sh`, which installs them with `sudo apt-get`, then re-run. `install-admin.sh` first adds the two repositories Ubuntu doesn't have: Microsoft's (`packages-microsoft-prod.deb`, for `powershell`) and mise's (`extrepo enable mise`). The .NET 10 SDK comes from Ubuntu's own archive.
 - links `~/.config/mise/config.toml` to `mise/config.toml`, runs `mise install` for the Node it names, and installs the packages in `npm/packages.txt` into that Node, as on Windows (see [Node versions](#node-versions-mise)). `bash/bashrc` puts mise's shims (`~/.local/share/mise/shims`) on PATH.
+- links `~/.config/uv/uv.toml`, uv's own user config path on Linux and macOS, to `uv/uv.toml` (in place of Windows' `UV_CONFIG_FILE`), and installs the tools in `uv/tools.txt`. uv comes from Homebrew on macOS. Ubuntu doesn't package it, so on Linux `install.sh` runs Astral's installer if uv is missing, which puts it in `~/.local/bin` (`uv self update` keeps it current). `UV_CACHE_DIR` isn't set, since a one-disk machine doesn't need it.
+- installs the .NET global tools in `dotnet/tools.txt`, once `install-admin.sh` has installed the SDK. `bash/bashrc` puts `~/.dotnet/tools` and `~/.local/bin` on PATH too.
 - links `~/.claude/settings.json`, `~/.claude/CLAUDE.md` and `~/.claude/hooks` to `claude/`. Anything else already there is moved to `<name>.bak-<timestamp>` with a warning, so a re-run also repairs a `settings.json` link that Claude Code replaced with a plain file.
 - makes `~/.gitconfig` include `git/gitconfig` and set `core.attributesFile` to `git/gitattributes`.
 - makes `~/.bashrc` source `bash/bashrc` on its first line, after backing it up. On macOS the default shell is zsh, which doesn't read it.
@@ -97,7 +99,7 @@ It never uses sudo. It warns when the hook still has no Python (`/usr/bin/python
 ```sh
 ~/src/dotfiles/install.sh        # links, and says what's missing
 ~/src/dotfiles/install-admin.sh  # sudo: adds the repositories, installs apt/packages.txt
-~/src/dotfiles/install.sh        # again, now that mise is there: Node and npm packages
+~/src/dotfiles/install.sh        # again, now that mise and dotnet are there: Node, npm and .NET tools
 ```
 
 `readline/inputrc` and `bash/bash_profile` aren't hooked up there yet: see the TODO at the top of the script.

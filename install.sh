@@ -1,19 +1,22 @@
 #!/bin/sh
-# Sets up Claude Code, git and bash on Linux or macOS from this clone: the
-# counterpart of install.ps1, which is Windows-only. Like it, this only points
-# things at files in the repo (symlinks, an include, a source line); it
-# generates no config, needs no sudo, and is safe to re-run.
+# Sets up Claude Code, git, bash, mise, uv and .NET tools on Linux or macOS from
+# this clone: the counterpart of install.ps1, which is Windows-only. Like it, this
+# only points things at files in the repo (symlinks, an include, a source line);
+# it generates no config, needs no sudo, and is safe to re-run.
 #
 # Steps:
 #   1. Packages: on macOS, brew install what's missing from brew/packages.txt; on
 #      Linux, check apt/packages.txt and say if install-admin.sh (sudo) needs running
 #   2. Link ~/.config/mise/config.toml to mise/config.toml, install the Node it
 #      names, and install the global npm packages in npm/packages.txt
-#   3. Link ~/.claude/settings.json, ~/.claude/CLAUDE.md and ~/.claude/hooks to
+#   3. Link ~/.config/uv/uv.toml to uv/uv.toml, install uv on Linux with Astral's
+#      installer if it's missing, and install the tools in uv/tools.txt
+#   4. Install the .NET global tools in dotnet/tools.txt
+#   5. Link ~/.claude/settings.json, ~/.claude/CLAUDE.md and ~/.claude/hooks to
 #      the repo's claude/ folder, and warn if the hook's Python is missing
-#   5. Make ~/.gitconfig include git/gitconfig and use git/gitattributes, and
+#   6. Make ~/.gitconfig include git/gitconfig and use git/gitattributes, and
 #      warn if delta (git/gitconfig's pager) is missing
-#   6. Make ~/.bashrc source bash/bashrc on its first line
+#   7. Make ~/.bashrc source bash/bashrc on its first line
 #
 # TODO: readline/inputrc and bash/bash_profile aren't hooked up. inputrc only
 # turns off bracketed paste, a workaround for Git Bash on Windows. bash_profile
@@ -119,6 +122,58 @@ else
         fi
     done
     mise reshim || warn "mise reshim failed, so new npm commands may not be on PATH."
+fi
+
+# ---------------------------------------------------------------------------
+# uv reads ~/.config/uv/uv.toml on Linux and macOS, so that's a link to the repo's
+# file (Windows uses UV_CONFIG_FILE instead). No UV_CACHE_DIR here: install.ps1
+# sets it to keep the cache on the clone's drive so uv can hardlink, which a
+# one-disk Linux or Mac doesn't need.
+#
+# uv comes from Homebrew on macOS. Ubuntu doesn't package it, so on Linux it comes
+# from Astral's own installer, into ~/.local/bin, which `uv self update` keeps
+# current; UV_NO_MODIFY_PATH stops it editing shell files, since bash/bashrc puts
+# ~/.local/bin on PATH. `uv tool install` puts the tools there too.
+step "Setting up uv: its config (uv/uv.toml) and the tools in uv/tools.txt"
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/uv"
+link "${XDG_CONFIG_HOME:-$HOME/.config}/uv/uv.toml" "$dotfiles/uv/uv.toml"
+local_bin=${XDG_BIN_HOME:-$HOME/.local/bin}
+case ":$PATH:" in *":$local_bin:"*) ;; *) PATH="$local_bin:$PATH" ;; esac
+if ! command -v uv >/dev/null 2>&1 && [ "$(uname -s)" = Linux ]; then
+    echo "  Installing uv with Astral's installer"
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh
+fi
+if ! command -v uv >/dev/null 2>&1; then
+    warn "uv isn't installed (macOS: brew/packages.txt), so uv tools were skipped."
+else
+    # `uv tool list` prints "name vX.Y.Z" for each tool, then "- exe" lines.
+    tools=$(uv tool list 2>/dev/null | sed -n 's/^\([^ ]*\) v.*/\1/p')
+    for t in $(read_list "$dotfiles/uv/tools.txt"); do
+        if printf '%s\n' "$tools" | grep -qxF "$t"; then
+            echo "  $t is already installed"
+        else
+            uv tool install "$t" || warn "uv tool install $t failed"
+        fi
+    done
+fi
+
+# ---------------------------------------------------------------------------
+# The .NET SDK comes from apt/packages.txt (dotnet-sdk-10.0) on Linux. Global
+# tools go in ~/.dotnet/tools, which bash/bashrc puts on PATH.
+step "Installing .NET global tools from dotnet/tools.txt"
+if ! command -v dotnet >/dev/null 2>&1; then
+    warn "dotnet isn't installed (Linux: install-admin.sh), so .NET tools were skipped."
+else
+    # `dotnet tool list -g` prints two header lines, then "id version commands" per
+    # tool. IDs are case-insensitive, like NuGet's, so compare in lower case.
+    tools=$(dotnet tool list -g 2>/dev/null | sed -n 's/^\([^ ]*\)  *[0-9].*/\1/p' | tr '[:upper:]' '[:lower:]')
+    for t in $(read_list "$dotfiles/dotnet/tools.txt"); do
+        if printf '%s\n' "$tools" | grep -qxF "$(printf '%s' "$t" | tr '[:upper:]' '[:lower:]')"; then
+            echo "  $t is already installed"
+        else
+            dotnet tool install -g "$t" || warn "dotnet tool install -g $t failed"
+        fi
+    done
 fi
 
 # ---------------------------------------------------------------------------
