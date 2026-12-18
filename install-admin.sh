@@ -1,6 +1,7 @@
 #!/bin/sh
 # Linux (Debian, Ubuntu) only: adds the outside apt repositories that
-# apt/packages.txt needs, then installs the packages in it that are missing, with
+# apt/packages.txt needs (the dotnet/backports PPA, Microsoft's repository, and
+# mise's through extrepo), then installs the packages in it that are missing, with
 # sudo. It's the counterpart of install-admin.ps1: install.sh never uses sudo,
 # and only says when this needs running. Safe to re-run.
 # macOS needs no counterpart: install.sh installs brew/packages.txt itself.
@@ -15,12 +16,27 @@ fi
 if [ "$(id -u)" -eq 0 ]; then sudo=; else sudo=sudo; fi
 
 installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+. /etc/os-release
+
+# Canonical's .NET backports PPA, for dotnet-sdk-11.0 (Ubuntu's own archive stops
+# at 10 on 24.04). It's the source Microsoft's .NET docs give for Ubuntu .NET
+# versions the archive doesn't have. add-apt-repository fetches the PPA's key.
+# PPAs are Ubuntu-only, so on Debian the .NET 11 SDK is left for you to install.
+if [ "$ID" = ubuntu ]; then
+    if ! grep -rqs 'ppa.launchpadcontent.net/dotnet/backports' /etc/apt/sources.list.d/; then
+        echo "Adding the dotnet/backports PPA"
+        command -v add-apt-repository >/dev/null 2>&1 \
+            || { $sudo apt-get update && $sudo apt-get install -y software-properties-common; }
+        $sudo add-apt-repository -y ppa:dotnet/backports
+    fi
+else
+    echo "Not Ubuntu, so the dotnet/backports PPA wasn't added; dotnet-sdk-11.0 may not install." >&2
+fi
 
 # Microsoft's repository, for powershell. Its packages-microsoft-prod.deb holds
 # the signing key and the source entry. Since 24.04 it carries no .NET for
-# Ubuntu, so dotnet-sdk-10.0 still comes from Ubuntu's own archive.
+# Ubuntu, so it doesn't compete with the .NET packages above.
 if ! installed packages-microsoft-prod; then
-    . /etc/os-release
     echo "Adding Microsoft's repository for $ID $VERSION_ID"
     tmp=$(mktemp -d)
     curl -fsSL -o "$tmp/packages-microsoft-prod.deb" \

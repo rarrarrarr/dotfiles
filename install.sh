@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sets up Claude Code, git, bash, mise, uv and .NET tools on Linux or macOS from
+# Sets up Claude Code, git, bash, pwsh, mise, uv and .NET tools on Linux or macOS from
 # this clone: the counterpart of install.ps1, which is Windows-only. Like it, this
 # only points things at files in the repo (symlinks, an include, a source line);
 # it generates no config, needs no sudo, and is safe to re-run.
@@ -12,11 +12,13 @@
 #   3. Link ~/.config/uv/uv.toml to uv/uv.toml, install uv on Linux with Astral's
 #      installer if it's missing, and install the tools in uv/tools.txt
 #   4. Install the .NET global tools in dotnet/tools.txt
-#   5. Link ~/.claude/settings.json, ~/.claude/CLAUDE.md and ~/.claude/hooks to
+#   5. Link pwsh's profile to pwsh/profile.ps1, and install the modules in
+#      pwsh/modules.txt
+#   6. Link ~/.claude/settings.json, ~/.claude/CLAUDE.md and ~/.claude/hooks to
 #      the repo's claude/ folder, and warn if the hook's Python is missing
-#   6. Make ~/.gitconfig include git/gitconfig and use git/gitattributes, and
+#   7. Make ~/.gitconfig include git/gitconfig and use git/gitattributes, and
 #      warn if delta (git/gitconfig's pager) is missing
-#   7. Make ~/.bashrc source bash/bashrc on its first line
+#   8. Make ~/.bashrc source bash/bashrc on its first line
 #
 # TODO: readline/inputrc and bash/bash_profile aren't hooked up. inputrc only
 # turns off bracketed paste, a workaround for Git Bash on Windows. bash_profile
@@ -173,6 +175,26 @@ else
         else
             dotnet tool install -g "$t" || warn "dotnet tool install -g $t failed"
         fi
+    done
+fi
+
+# ---------------------------------------------------------------------------
+# pwsh's $PROFILE on Linux and macOS is ~/.config/powershell/Microsoft.PowerShell_profile.ps1,
+# so that's a link to the repo's profile. (On Windows install.ps1 writes a loader
+# instead, since Documents may sync between PCs through OneDrive.) The profile
+# loads posh-git, so the modules in pwsh/modules.txt are installed too, the same
+# way install.ps1 does it.
+step "Linking pwsh's profile to $dotfiles/pwsh/profile.ps1"
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/powershell"
+link "${XDG_CONFIG_HOME:-$HOME/.config}/powershell/Microsoft.PowerShell_profile.ps1" "$dotfiles/pwsh/profile.ps1"
+if ! command -v pwsh >/dev/null 2>&1; then
+    warn "pwsh isn't installed (Linux: install-admin.sh), so the modules in pwsh/modules.txt were skipped."
+else
+    # -Repository PSGallery: PowerShell 7.7 also searches Microsoft's artifact
+    # registry first, which prints a "Not Found" error for every Gallery module.
+    for m in $(read_list "$dotfiles/pwsh/modules.txt"); do
+        pwsh -NoProfile -Command "if (Get-Module -ListAvailable '$m') { '  $m is already installed' } else { Install-PSResource '$m' -Repository PSGallery -Scope CurrentUser -TrustRepository -ErrorAction Stop; '  installed $m' }" \
+            || warn "Installing module $m failed."
     done
 fi
 

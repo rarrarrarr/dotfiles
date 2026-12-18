@@ -78,14 +78,16 @@ Register-ArgumentCompleter -Native -CommandName npm -ScriptBlock {
     }
 }
 
-# 1. Generate completion scripts off the main thread so that the prompt is instantly available
+# 1. Generate completion scripts off the main thread so that the prompt is instantly available.
+#    Each only if its command is installed: on Linux and macOS (install.sh), gh, glab and
+#    azd usually aren't, and a missing one would print an error at every start.
 $global:__completionJob = Start-ThreadJob {
-    dotnet completions script pwsh
-    gh completion -s powershell
-    glab completion -s powershell
-    azd completion powershell
-    uv generate-shell-completion powershell
-    uvx --generate-shell-completion powershell
+    if (Get-Command dotnet -ErrorAction Ignore) { dotnet completions script pwsh }
+    if (Get-Command gh     -ErrorAction Ignore) { gh completion -s powershell }
+    if (Get-Command glab   -ErrorAction Ignore) { glab completion -s powershell }
+    if (Get-Command azd    -ErrorAction Ignore) { azd completion powershell }
+    if (Get-Command uv     -ErrorAction Ignore) { uv generate-shell-completion powershell }
+    if (Get-Command uvx    -ErrorAction Ignore) { uvx --generate-shell-completion powershell }
 }
 
 # 2. When the prompt is idle and the job is done, load everything into this session
@@ -99,7 +101,7 @@ $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action {
     $using = $lines | Where-Object { $_ -match '^\s*using\s' } | ForEach-Object Trim | Select-Object -Unique
     $rest  = $lines | Where-Object { $_ -notmatch '^\s*using\s' }
     Invoke-Expression ((@($using) + @($rest)) -join "`n")
-    Import-Module posh-git -Global
+    if (Get-Module -ListAvailable posh-git) { Import-Module posh-git -Global }   # from pwsh/modules.txt
     Unregister-Event -SubscriptionId $EventSubscriber.SubscriptionId
 }
 
