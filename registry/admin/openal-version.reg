@@ -1,0 +1,13 @@
+Windows Registry Editor Version 5.00
+
+; OpenAL's installer (winget CreativeTechnology.OpenAL) writes no DisplayVersion,
+; so winget sees its version as Unknown and always offers 1.1 as an upgrade
+; (microsoft/winget-pkgs#361777). This sets the version winget offers. Change it
+; if the winget package's version ever changes. Machine-wide, so
+; install-admin.ps1 imports it, elevated. If OpenAL isn't installed yet, this
+; makes a key with no DisplayName, which Apps & Features ignores. A reinstall of
+; OpenAL may remove the value: install.ps1 then warns, and install-admin.ps1
+; sets it again. Undo with undo\openal-version.reg.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\OpenAL]
+"DisplayVersion"="1.1"

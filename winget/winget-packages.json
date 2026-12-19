@@ -1,6 +1,6 @@
 {
 	"$schema" : "https://aka.ms/winget-packages.schema.2.0.json",
-	"CreationDate" : "2026-12-02T15:34:19.712-00:00",
+	"CreationDate" : "2026-12-19T16:34:30.308-00:00",
 	"Sources" : 
 	[
 		{
@@ -38,9 +38,6 @@
 				},
 				{
 					"PackageIdentifier" : "SoftwareFreedomConservancy.QEMU"
-				},
-				{
-					"PackageIdentifier" : "Libretro.RetroArch"
 				},
 				{
 					"PackageIdentifier" : "Unity.Unity.6000"
@@ -133,16 +130,10 @@
 					"PackageIdentifier" : "PowerSoftware.AnyBurn"
 				},
 				{
-					"PackageIdentifier" : "PrimateLabs.Geekbench.6"
-				},
-				{
 					"PackageIdentifier" : "Microsoft.Edge"
 				},
 				{
 					"PackageIdentifier" : "OBSProject.OBSStudio"
-				},
-				{
-					"PackageIdentifier" : "dev47apps.DroidCamOBSPlugin"
 				},
 				{
 					"PackageIdentifier" : "OldUnreal.UnrealTournamentGOTY"
@@ -190,9 +181,6 @@
 					"PackageIdentifier" : "Microsoft.VCRedist.2005.x86"
 				},
 				{
-					"PackageIdentifier" : "ElectronicArts.EADesktop"
-				},
-				{
 					"PackageIdentifier" : "Microsoft.WindowsADK"
 				},
 				{
@@ -238,9 +226,6 @@
 					"PackageIdentifier" : "Microsoft.DotNet.SDK.8"
 				},
 				{
-					"PackageIdentifier" : "Autodesk.Fusion"
-				},
-				{
 					"PackageIdentifier" : "BurntSushi.ripgrep.MSVC"
 				},
 				{
@@ -284,9 +269,6 @@
 				},
 				{
 					"PackageIdentifier" : "DuckDuckGo.DesktopBrowser"
-				},
-				{
-					"PackageIdentifier" : "Microsoft.Teams"
 				},
 				{
 					"PackageIdentifier" : "Microsoft.DSC"
@@ -364,7 +346,19 @@
 					"PackageIdentifier" : "Unity.UnityHub"
 				},
 				{
-					"PackageIdentifier" : "Google.AndroidStudio"
+					"PackageIdentifier" : "Audacity.Audacity"
+				},
+				{
+					"PackageIdentifier" : "Genymobile.scrcpy"
+				},
+				{
+					"PackageIdentifier" : "Google.AndroidCLI"
+				},
+				{
+					"PackageIdentifier" : "Microsoft.Sysinternals.Suite"
+				},
+				{
+					"PackageIdentifier" : "dev47apps.DroidCamOBSClient"
 				}
 			],
 			"SourceDetails" : 
@@ -376,5 +370,5 @@
 			}
 		}
 	],
-	"WinGetVersion" : "1.29.380"
+	"WinGetVersion" : "1.30.320"
 }

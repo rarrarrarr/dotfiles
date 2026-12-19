@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+; Removes the DisplayVersion that admin\openal-version.reg adds to OpenAL's
+; uninstall entry, so winget shows its version as Unknown again. Machine-wide,
+; so import it elevated.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\OpenAL]
+"DisplayVersion"=-

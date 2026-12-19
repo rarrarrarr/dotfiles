@@ -8,6 +8,7 @@
     registry\admin\*.reg files, which Windows lets only administrators write:
       - developer-mode.reg         Developer Mode, so install.ps1 can make symlinks
       - long-paths.reg             paths longer than 260 characters
+      - openal-version.reg         a version for OpenAL, so winget stops offering it
       - run-as-different-user.reg  "Run as different user" in Start, a policy
     The policy is under HKEY_CURRENT_USER, so elevate as your own account (the
     usual UAC prompt), not by signing in as a separate admin account.
