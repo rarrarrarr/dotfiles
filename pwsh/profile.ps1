@@ -112,6 +112,7 @@ $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action {
 
 Set-PSReadLineKeyHandler -Key UpArrow   -Function HistorySearchBackward        # type "git", press Up: only git history
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
+Set-PSReadLineKeyHandler -Chord Ctrl+u -Function BackwardDeleteLine
 Set-PSReadLineOption -HistoryNoDuplicates
 
 # Aliases. A PowerShell alias can't include arguments, so these are functions;
