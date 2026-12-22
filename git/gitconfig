@@ -27,3 +27,4 @@
     hist = log --oneline --graph --decorate
     co = checkout
     st = status
+    pff = pull --ff-only
