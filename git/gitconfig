@@ -22,6 +22,10 @@
 [init]
 	defaultBranch = main
 
+[fetch]
+    # Forget origin/... branches that are gone from the remote, on every fetch and pull
+    prune = true
+
 [alias]
     # One line per commit, with the branch graph and branch/tag names
     hist = log --oneline --graph --decorate
