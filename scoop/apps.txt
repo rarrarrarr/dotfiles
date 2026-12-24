@@ -1,0 +1,5 @@
+# Scoop apps installed by install.ps1 with `scoop install` (Windows only).
+# One app name per line, from Scoop's main bucket. Blank lines and anything after
+# # are ignored.
+
+bun    # JavaScript runtime, bundler and package manager (bun / bunx)

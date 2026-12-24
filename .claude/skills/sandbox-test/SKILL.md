@@ -117,7 +117,7 @@ last section), so a rename breaks those tests:
    transcript reached `==> Done`, and collect every `WARNING:` and error. The checks
    reload PATH from the registry, as a new terminal would, and cover `git`, `pwsh`,
    `node` (from mise's shims), `npm`, `uv`, `mise`, each package in `npm/packages.txt`,
-   `uv/tools.txt` and `dotnet/tools.txt`, uv's and .NET's tool folders on PATH, `UV_CONFIG_FILE`, the hook's Python, and
+   `uv/tools.txt`, `dotnet/tools.txt` and `scoop/apps.txt`, uv's and .NET's tool folders on PATH, `UV_CONFIG_FILE`, the hook's Python, and
    the `~\.claude` and mise config links. Each `FAIL` goes in the report. When the summary
    hides what caused a failure, read just that part with `-Raw` (the whole transcript,
    header aside), for example piped to `Select-String -Context 20,5 '<error text>'`.

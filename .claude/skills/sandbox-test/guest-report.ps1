@@ -15,8 +15,8 @@
        shows. The last line says how many lines were left out; -Raw prints them all.
     3. Checks, one "ok" or "FAIL" line each, with PATH reloaded from the registry as a
        new terminal would have it: git, pwsh, node (from mise's shims), npm, uv, mise,
-       each package in npm\packages.txt, uv\tools.txt and dotnet\tools.txt, uv's and
-       .NET's tool folders on PATH,
+       each package in npm\packages.txt, uv\tools.txt, dotnet\tools.txt and
+       scoop\apps.txt, uv's and .NET's tool folders on PATH,
        UV_CONFIG_FILE, the Claude hook's Python, and the links install.ps1 makes.
 
     Reads files only; it changes nothing. The transcript can be read while it's still
@@ -220,6 +220,18 @@ elseif (Get-Command dotnet -ErrorAction SilentlyContinue) {
     $dotnetBin = Join-Path $HOME '.dotnet\tools'
     $onPath = @($env:Path -split ';' | Where-Object { $_.TrimEnd('\') -eq $dotnetBin }).Count -gt 0
     Write-Check $onPath ".NET tool folder on PATH" $dotnetBin
+}
+
+$scoopList = Join-Path $DotfilesPath 'scoop\apps.txt'
+if (-not (Test-Path $scoopList)) { Write-Check $false 'scoop apps' "no $scoopList" }
+elseif (-not (Get-Command scoop.cmd -ErrorAction SilentlyContinue)) { Write-Check $false 'scoop' 'not on PATH' }
+else {
+    $apps = @{}
+    $export = & { $ErrorActionPreference = 'Continue'; scoop.cmd export 2>$null | Out-String }
+    try { foreach ($a in ($export | ConvertFrom-Json).apps) { if ($a.Info -notmatch 'Install failed') { $apps[$a.Name] = $a.Version } } } catch { }
+    foreach ($a in Get-ListFile $scoopList) {
+        Write-Check $apps.ContainsKey($a) "scoop app $a" $(if ($apps.ContainsKey($a)) { $apps[$a] } else { 'not in scoop export' })
+    }
 }
 
 $uvConfig = [Environment]::GetEnvironmentVariable('UV_CONFIG_FILE', 'User')

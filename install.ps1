@@ -22,17 +22,18 @@
      10. Point JAVA_HOME and ANDROID_HOME at Android Studio's JDK and SDK, if it's installed
      11. Install the .NET global tools listed in dotnet\tools.txt
      12. Install the global npm packages listed in npm\packages.txt into mise's default Node
-     13. Make ~/.inputrc include the repo's readline\inputrc
-     14. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
-     15. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
-     16. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
-     17. Link Windows Terminal's settings.json to the repo's terminal\settings.json, and set
+     13. Install Scoop, and the apps listed in scoop\apps.txt
+     14. Make ~/.inputrc include the repo's readline\inputrc
+     15. Make ~/.bashrc and ~/.bash_profile source the repo's bash\bashrc and bash\bash_profile
+     16. Point PowerShell 7's $PROFILE at the repo's pwsh\profile.ps1
+     17. Link ~\.claude\settings.json, ~\.claude\CLAUDE.md and ~\.claude\hooks to the repo's claude\ folder
+     18. Link Windows Terminal's settings.json to the repo's terminal\settings.json, and set
          DOTFILES_PARENT, the folder its new tabs start in (the one that holds the repo)
-     18. Import any of the repo's registry\*.reg files whose values differ, listing each value
+     19. Import any of the repo's registry\*.reg files whose values differ, listing each value
          it replaces (File Explorer opens to that same folder, plus
          Explorer, taskbar, appearance, input, region and clipboard settings), and check
          whether install-admin.ps1 still needs running for registry\admin\*.reg
-     19. Pin that folder to File Explorer's Quick access
+     20. Pin that folder to File Explorer's Quick access
 
 .EXAMPLE
     # Fresh machine, nothing cloned yet:
@@ -617,6 +618,63 @@ else {
     }
 }
 Pop-Location
+
+# ---------------------------------------------------------------------------
+# Scoop installs apps under ~\scoop without admin, and puts its shims folder on the
+# user PATH itself. Its installer runs in its own pwsh, since it can end the script
+# that calls it. The installer refuses an elevated run unless it gets -RunAsAdmin,
+# which does nothing else, so it's always passed.
+#
+# scoop.cmd rather than scoop: that would run scoop.ps1 inside this script, under
+# its 'Stop' setting. `scoop install` can exit with 0 after a failure (an unknown
+# app, for one), so what's installed is checked again afterwards.
+function Get-ScoopApps {
+    $apps = @{}
+    $export = & { $ErrorActionPreference = 'Continue'; scoop.cmd export 2>$null | Out-String }
+    try {
+        foreach ($app in ($export | ConvertFrom-Json).apps) {
+            if ($app.Name -and $app.Info -notmatch 'Install failed') { $apps[$app.Name] = $true }
+        }
+    }
+    catch { Write-Warning "Couldn't list the installed Scoop apps." }
+    $apps
+}
+
+$scoopList = Join-Path $DotfilesPath 'scoop\apps.txt'
+Write-Step "Installing Scoop and the apps in $scoopList"
+if (Get-Command scoop.cmd -ErrorAction SilentlyContinue) {
+    Write-Host '  Scoop is already installed'
+}
+else {
+    pwsh -NoProfile -ExecutionPolicy Bypass -Command '& ([scriptblock]::Create((Invoke-RestMethod https://get.scoop.sh))) -RunAsAdmin'
+    Update-SessionPath
+}
+if (-not (Get-Command scoop.cmd -ErrorAction SilentlyContinue)) {
+    Write-Warning "Scoop didn't install, so its apps were skipped. See the output above, then re-run."
+}
+elseif (-not (Test-Path $scoopList)) {
+    Write-Warning "No Scoop app list at $scoopList"
+}
+else {
+    # One app name per line; blank lines and # comments are ignored.
+    $scoopApps = @(Get-Content $scoopList |
+        ForEach-Object { ($_ -replace '#.*$', '').Trim() } |
+        Where-Object { $_ })
+    $installedScoop = Get-ScoopApps
+    $missingScoop = @()
+    foreach ($a in $scoopApps) {
+        if ($installedScoop.ContainsKey($a)) { Write-Host "  $a is already installed"; continue }
+        scoop.cmd install $a
+        $missingScoop += $a
+    }
+    if ($missingScoop) {
+        $installedScoop = Get-ScoopApps
+        foreach ($a in $missingScoop) {
+            if (-not $installedScoop.ContainsKey($a)) { Write-Warning "scoop install $a failed; see the output above." }
+        }
+        Update-SessionPath   # an app can add its own folder to PATH, as bun does
+    }
+}
 
 # ---------------------------------------------------------------------------
 # ~/.inputrc (read by Git Bash's readline) includes the shared settings from the
